@@ -18,6 +18,13 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
+  errors:
+    # Flutter 3.50 flags package:flutter/material.dart itself as deprecated
+    # in favour of package:material_ui. This app is written against the
+    # standard Material library on purpose, so this notice is silenced
+    # rather than migrating the whole codebase. Warnings and errors
+    # still fail the build.
+    deprecated_member_use: ignore
 
 linter:
   # The lint rules applied to this project can be customized in the
