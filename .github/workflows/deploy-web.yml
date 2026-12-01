@@ -40,7 +40,7 @@ jobs:
         # the site instead of loading them from Google's CDN, so the
         # app works fully offline after the first visit, like the
         # Android app.
-        run: flutter build web --release --base-href /french-writing-tutor/ --no-web-resources-cdn
+        run: flutter build web --release --base-href /jeremiahsfrenchtutor/ --no-web-resources-cdn
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

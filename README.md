@@ -4,7 +4,7 @@ French tutor for Jeremiah, grades 7 and 8, Ontario curriculum, writing focus, wi
 
 ## Use it
 
-Web, any desktop browser: https://jferron2010.github.io/french-writing-tutor/
+Web, any desktop browser: https://jferron2010.github.io/jeremiahsfrenchtutor/
 
 Android: install the release APK from the `app-release` artifact of the Build APK workflow, or from `~/workspace/your_files/French-Writing-Tutor-v1.0.0.apk`.
 
@@ -14,7 +14,7 @@ Flutter 3.50.1, JDK 17. Always run `export TMPDIR="$HOME/workspace/.tmp"` before
 
 Android release APK: `flutter build apk --release` (signed with the release keystore, see the build notes).
 
-Web release: `flutter build web --release --base-href /french-writing-tutor/`
+Web release: `flutter build web --release --base-href /jeremiahsfrenchtutor/`
 
 ## Notes
 
