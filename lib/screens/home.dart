@@ -1,5 +1,6 @@
 // Home, first run setup, and settings screens.
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../models.dart';
@@ -106,8 +107,10 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
-                'Tout fonctionne sans internet. Tes points restent sur cet appareil.',
+              Text(
+                kIsWeb
+                    ? 'Tout fonctionne sans internet après la première visite. Tes points restent dans ce navigateur.'
+                    : 'Tout fonctionne sans internet. Tes points restent sur cet appareil.',
                 textAlign: TextAlign.center,
               ),
             ],

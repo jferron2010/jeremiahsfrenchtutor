@@ -1,17 +1,21 @@
-# french_writing_tutor
+# French Writing Tutor
 
-French writing tutor, grades 7 and 8, Ontario curriculum, offline
+French tutor for Jeremiah, grades 7 and 8, Ontario curriculum, writing focus, with reading comprehension and vocabulary. Personal family use only. Fully offline, no accounts, no ads, no sign in.
 
-## Getting Started
+## Use it
 
-This project is a starting point for a Flutter application.
+Web, any desktop browser: https://jferron2010.github.io/french-writing-tutor/
 
-A few resources to get you started if this is your first Flutter project:
+Android: install the release APK from the `app-release` artifact of the Build APK workflow, or from `~/workspace/your_files/French-Writing-Tutor-v1.0.0.apk`.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Build
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Flutter 3.50.1, JDK 17. Always run `export TMPDIR="$HOME/workspace/.tmp"` before flutter commands.
+
+Android release APK: `flutter build apk --release` (signed with the release keystore, see the build notes).
+
+Web release: `flutter build web --release --base-href /french-writing-tutor/`
+
+## Notes
+
+Full build notes, curriculum expectations, and test results: `~/workspace/goals/french-writing-tutor-app/build-notes-v1.0.0.md`

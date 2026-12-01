@@ -2,6 +2,7 @@
 
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../content/dictation.dart';
@@ -451,12 +452,14 @@ class _DictationScreenState extends State<DictationScreen> {
           ),
           const SizedBox(height: 16),
           if (_frenchAvailable == false)
-            const Card(
-              color: Color(0xFFFFF3E0),
+            Card(
+              color: const Color(0xFFFFF3E0),
               child: Padding(
-                padding: EdgeInsets.all(12),
+                padding: const EdgeInsets.all(12),
                 child: Text(
-                  'La voix française ne semble pas installée sur cet appareil. Pour l\u2019installer, va dans les réglages Android, puis Langue et saisie, puis Synthèse vocale, et télécharge la voix française.',
+                  kIsWeb
+                      ? 'La voix française ne semble pas disponible dans ce navigateur. Vérifie que la voix française est installée dans les réglages de ton ordinateur, puis recharge la page pour réessayer.'
+                      : 'La voix française ne semble pas installée sur cet appareil. Pour l\u2019installer, va dans les réglages Android, puis Langue et saisie, puis Synthèse vocale, et télécharge la voix française.',
                 ),
               ),
             ),

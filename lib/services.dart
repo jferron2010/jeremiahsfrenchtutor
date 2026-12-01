@@ -122,12 +122,24 @@ class ProgressService extends ChangeNotifier {
 }
 
 /// Text to speech using the device voice. Works offline when French
-/// voice data is installed on the device.
+/// voice data is installed on the device. On the web it uses the
+/// browser speech synthesis, so it needs a French voice in the
+/// browser, which the browser usually provides from the system.
 class TtsService {
   final FlutterTts _tts = FlutterTts();
-  bool _ready = false;
 
   Future<bool> get frenchAvailable async {
+    // On the web the browser loads its voices a moment after the page
+    // opens, so an empty first answer may only mean not loaded yet.
+    // Poll briefly before concluding French is missing.
+    for (var attempt = 0; attempt < 8; attempt++) {
+      if (await _hasFrenchVoice()) return true;
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+    return false;
+  }
+
+  Future<bool> _hasFrenchVoice() async {
     try {
       final voices = await _tts.getLanguages as dynamic;
       if (voices is List) {
@@ -149,12 +161,13 @@ class TtsService {
 
   Future<bool> speak(String text) async {
     try {
-      if (!_ready) {
-        await _tts.setLanguage('fr-FR');
-        await _tts.setSpeechRate(0.8);
-        await _tts.setPitch(1.0);
-        _ready = true;
-      }
+      // Set the language on every call, not just the first one. On
+      // the web the browser voices load after the page opens, so an
+      // early call may find no French voice yet. Setting it again
+      // later picks the voice up once it is there.
+      await _tts.setLanguage('fr-FR');
+      await _tts.setSpeechRate(0.8);
+      await _tts.setPitch(1.0);
       await _tts.speak(text);
       return true;
     } catch (_) {

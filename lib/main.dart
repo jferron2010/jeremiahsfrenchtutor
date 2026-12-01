@@ -40,6 +40,21 @@ class _FrenchTutorAppState extends State<FrenchTutorApp> {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
         useMaterial3: true,
       ),
+      // On a wide desktop screen the app stays a centred column instead
+      // of stretching across the whole window. On a phone the column
+      // is wider than the screen, so nothing changes there. The builder
+      // wraps the navigator, so every screen, including pushed ones,
+      // gets the same treatment.
+      builder: (context, child) {
+        return Container(
+          color: const Color(0xFFE3EFEA),
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 780),
+            child: child,
+          ),
+        );
+      },
       home: _setupDone
           ? HomeScreen(progress: widget.progress, tts: _tts)
           : SetupScreen(

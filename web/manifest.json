@@ -1,12 +1,12 @@
 {
-    "name": "french_writing_tutor",
-    "short_name": "french_writing_tutor",
+    "name": "Tuteur de français",
+    "short_name": "French Tutor",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
+    "background_color": "#E3EFEA",
+    "theme_color": "#008080",
     "description": "French writing tutor, grades 7 and 8, Ontario curriculum, offline",
-    "orientation": "portrait-primary",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {
