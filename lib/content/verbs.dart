@@ -25,6 +25,7 @@ const List<VerbItem> verbItems = [
     options: ['est allée', 'a allée', 'est allé', 'a allé'],
     answer: 'est allée',
     hint: 'Aller se conjugue avec être. Marie est féminin, donc allée.',
+    hintEnglish: 'Aller takes être. Marie is feminine, so allée.',
   ),
   VerbItem(
     id: 'v7c2',
@@ -37,6 +38,7 @@ const List<VerbItem> verbItems = [
     options: ['avons mangé', 'avons mangée', 'sommes mangé', 'avons manger'],
     answer: 'avons mangé',
     hint: 'Manger se conjugue avec avoir. Le participe ne change pas avec avoir.',
+    hintEnglish: 'Manger takes avoir. The past participle does not change with avoir.',
   ),
   VerbItem(
     id: 'v7c3',
@@ -49,6 +51,7 @@ const List<VerbItem> verbItems = [
     options: ['finis', 'finit', 'finissent', 'finir'],
     answer: 'finis',
     hint: 'Avec tu, le verbe finir se termine par s au présent.',
+    hintEnglish: 'With tu, finir ends in s in the present.',
   ),
   VerbItem(
     id: 'v7c4',
@@ -61,6 +64,7 @@ const List<VerbItem> verbItems = [
     options: ['vendent', 'vend', 'vendons', 'vendre'],
     answer: 'vendent',
     hint: 'Avec ils, le verbe vendre se termine par ent au présent.',
+    hintEnglish: 'With ils, vendre ends in ent in the present.',
   ),
   VerbItem(
     id: 'v7c5',
@@ -73,6 +77,7 @@ const List<VerbItem> verbItems = [
     options: ['fait', 'font', 'fais', 'faire'],
     answer: 'fait',
     hint: 'Avec elle, faire devient fait au présent.',
+    hintEnglish: 'With elle, faire becomes fait in the present.',
   ),
   VerbItem(
     id: 'v7c6',
@@ -85,6 +90,7 @@ const List<VerbItem> verbItems = [
     options: ['avez pris', 'avez prendre', 'êtes pris', 'avez prit'],
     answer: 'avez pris',
     hint: 'Le participe passé de prendre est pris.',
+    hintEnglish: 'The past participle of prendre is pris.',
   ),
   VerbItem(
     id: 'v7c7',
@@ -97,6 +103,7 @@ const List<VerbItem> verbItems = [
     options: ['a vu', 'a voir', 'est vu', 'a vue'],
     answer: 'a vu',
     hint: 'Le participe passé de voir est vu.',
+    hintEnglish: 'The past participle of voir is vu.',
   ),
   VerbItem(
     id: 'v7c8',
@@ -109,6 +116,7 @@ const List<VerbItem> verbItems = [
     options: ['étions', 'sommes', 'étiez', 'être'],
     answer: 'étions',
     hint: 'À l\u2019imparfait, être avec nous donne étions.',
+    hintEnglish: 'In the imparfait, être with nous is étions.',
   ),
   // Grade 7, French Immersion
   VerbItem(
@@ -122,6 +130,7 @@ const List<VerbItem> verbItems = [
     options: ['pleuvait', 'a plu', 'pleut', 'pleuvra'],
     answer: 'pleuvait',
     hint: 'Il pleuvait décrit le temps qu\u2019il faisait, une situation qui durait.',
+    hintEnglish: 'Il pleuvait describes the weather, a situation that lasted.',
   ),
   VerbItem(
     id: 'v7i2',
@@ -134,6 +143,7 @@ const List<VerbItem> verbItems = [
     options: ['a traversé', 'traversait', 'traverse', 'traversera'],
     answer: 'a traversé',
     hint: 'Soudain montre une action brève et finie, le passé composé.',
+    hintEnglish: 'Soudain shows a short finished action, so the passé composé.',
   ),
   VerbItem(
     id: 'v7i3',
@@ -146,6 +156,7 @@ const List<VerbItem> verbItems = [
     options: ['visiterons', 'visitons', 'avons visité', 'visitions'],
     answer: 'visiterons',
     hint: 'Demain montre le futur. Avec nous, visiter donne visiterons.',
+    hintEnglish: 'Demain shows the future. With nous, visiter becomes visiterons.',
   ),
   VerbItem(
     id: 'v7i4',
@@ -158,6 +169,7 @@ const List<VerbItem> verbItems = [
     options: ['ont choisi', 'ont choisir', 'sont choisies', 'ont choisit'],
     answer: 'ont choisi',
     hint: 'Le participe passé de choisir est choisi.',
+    hintEnglish: 'The past participle of choisir is choisi.',
   ),
   VerbItem(
     id: 'v7i5',
@@ -170,6 +182,7 @@ const List<VerbItem> verbItems = [
     options: ['est parti', 'a parti', 'est partie', 'a partie'],
     answer: 'est parti',
     hint: 'Partir se conjugue avec être. Il est masculin, donc parti.',
+    hintEnglish: 'Partir takes être. Il is masculine, so parti.',
   ),
   VerbItem(
     id: 'v7i6',
@@ -182,6 +195,7 @@ const List<VerbItem> verbItems = [
     options: ['nageais', 'ai nagé', 'nage', 'nagerai'],
     answer: 'nageais',
     hint: 'Tous les jours montre une habitude du passé, l\u2019imparfait.',
+    hintEnglish: 'Tous les jours shows a habit from the past, so the imparfait.',
   ),
   VerbItem(
     id: 'v7i7',
@@ -194,6 +208,7 @@ const List<VerbItem> verbItems = [
     options: ['avez répondu', 'avez répondre', 'êtes répondus', 'avez répondue'],
     answer: 'avez répondu',
     hint: 'Le participe passé de répondre est répondu.',
+    hintEnglish: 'The past participle of répondre is répondu.',
   ),
   VerbItem(
     id: 'v7i8',
@@ -206,6 +221,7 @@ const List<VerbItem> verbItems = [
     options: ['sont venus', 'ont venu', 'sont venir', 'ont venus'],
     answer: 'sont venus',
     hint: 'Venir se conjugue avec être. Ils est masculin pluriel, donc venus.',
+    hintEnglish: 'Venir takes être. Ils is masculine plural, so venus.',
   ),
   // Grade 8, Core French
   VerbItem(
@@ -219,6 +235,7 @@ const List<VerbItem> verbItems = [
     options: ['voudrais', 'veux', 'voudrait', 'voulais'],
     answer: 'voudrais',
     hint: 'Je voudrais est la forme polie pour demander quelque chose.',
+    hintEnglish: 'Je voudrais is the polite way to ask for something. In English it is I would like.',
   ),
   VerbItem(
     id: 'v8c2',
@@ -231,6 +248,7 @@ const List<VerbItem> verbItems = [
     options: ['devrais', 'dois', 'devrait', 'devras'],
     answer: 'devrais',
     hint: 'Tu devrais donne un conseil gentiment, au conditionnel.',
+    hintEnglish: 'Tu devrais gives advice gently, in the conditionnel. In English it is you should.',
   ),
   VerbItem(
     id: 'v8c3',
@@ -243,6 +261,7 @@ const List<VerbItem> verbItems = [
     options: ['étaient partis', 'sont partis', 'avaient parti', 'étaient partir'],
     answer: 'étaient partis',
     hint: 'Ils étaient déjà partis avant mon arrivée. Le plus-que-parfait parle du plus ancien.',
+    hintEnglish: 'They had already left before I arrived. The plus-que-parfait talks about the older action.',
   ),
   VerbItem(
     id: 'v8c4',
@@ -255,6 +274,7 @@ const List<VerbItem> verbItems = [
     options: ['s\u2019est levée', 's\u2019est lever', 'a levée', 's\u2019est levé'],
     answer: 's\u2019est levée',
     hint: 'Se lever se conjugue avec être. Elle est féminin, donc levée.',
+    hintEnglish: 'Se lever takes être. Elle is feminine, so levée.',
   ),
   VerbItem(
     id: 'v8c5',
@@ -267,6 +287,7 @@ const List<VerbItem> verbItems = [
     options: ['viendrait', 'vient', 'viendra', 'venait'],
     answer: 'viendrait',
     hint: 'Dans le discours rapporté, le futur devient le conditionnel.',
+    hintEnglish: 'In reported speech the future becomes the conditionnel.',
   ),
   VerbItem(
     id: 'v8c6',
@@ -279,6 +300,7 @@ const List<VerbItem> verbItems = [
     options: ['pourrais', 'peux', 'pourras', 'pouvais'],
     answer: 'pourrais',
     hint: 'Si avec l\u2019imparfait, puis le conditionnel dans la deuxième partie.',
+    hintEnglish: 'Si with the imparfait, then the conditionnel in the second part.',
   ),
   VerbItem(
     id: 'v8c7',
@@ -291,6 +313,7 @@ const List<VerbItem> verbItems = [
     options: ['est allée', 'a allée', 'est allé', 'a allé'],
     answer: 'est allée',
     hint: 'Y remplace le lieu. Aller se conjugue avec être, Marie est féminin.',
+    hintEnglish: 'Y replaces the place. Aller takes être, and Marie is feminine.',
   ),
   VerbItem(
     id: 'v8c8',
@@ -303,6 +326,7 @@ const List<VerbItem> verbItems = [
     options: ['avais fini', 'ai fini', 'avais finir', 'avais finis'],
     answer: 'avais fini',
     hint: 'J\u2019avais fini montre que c\u2019était déjà fait avant ton arrivée.',
+    hintEnglish: 'J’avais fini shows it was already done before you arrived.',
   ),
   // Grade 8, French Immersion
   VerbItem(
@@ -316,6 +340,7 @@ const List<VerbItem> verbItems = [
     options: ['lisait', 'a lu', 'lit', 'lira'],
     answer: 'lisait',
     hint: 'Elle lisait décrit une action en cours quand le téléphone a sonné.',
+    hintEnglish: 'Elle lisait describes an action in progress when the phone rang.',
   ),
   VerbItem(
     id: 'v8i2',
@@ -328,6 +353,7 @@ const List<VerbItem> verbItems = [
     options: ['étions arrivés', 'sommes arrivés', 'avions arrivés', 'étions arrivé'],
     answer: 'étions arrivés',
     hint: 'Nous étions arrivés avant que le train parte. Le plus-que-parfait parle du plus ancien.',
+    hintEnglish: 'We had arrived before the train left. The plus-que-parfait talks about the older action.',
   ),
   VerbItem(
     id: 'v8i3',
@@ -340,6 +366,7 @@ const List<VerbItem> verbItems = [
     options: ['ne serais pas venu', 'ne viens pas', 'ne viendrais pas', 'ne suis pas venu'],
     answer: 'ne serais pas venu',
     hint: 'Si j\u2019avais su, puis le conditionnel passé pour parler d\u2019un regret.',
+    hintEnglish: 'Si j’avais su, then the conditionnel passé to talk about a regret.',
   ),
   VerbItem(
     id: 'v8i4',
@@ -352,6 +379,7 @@ const List<VerbItem> verbItems = [
     options: ['se sont préparés', 'se sont préparer', 'ont préparés', 'se sont préparé'],
     answer: 'se sont préparés',
     hint: 'Se préparer se conjugue avec être. Ils est masculin pluriel, donc préparés.',
+    hintEnglish: 'Se préparer takes être. Ils is masculine plural, so préparés.',
   ),
   VerbItem(
     id: 'v8i5',
@@ -364,6 +392,7 @@ const List<VerbItem> verbItems = [
     options: ['était', 'est', 'sera', 'a été'],
     answer: 'était',
     hint: 'Dans le discours rapporté au passé, le présent devient l\u2019imparfait.',
+    hintEnglish: 'In reported speech in the past, the present becomes the imparfait.',
   ),
   VerbItem(
     id: 'v8i6',
@@ -376,6 +405,7 @@ const List<VerbItem> verbItems = [
     options: ['en ai parlé', 'y ai parlé', 'en a parlé', 'en ai parler'],
     answer: 'en ai parlé',
     hint: 'En remplace de quelque chose. On dit parler de, donc en.',
+    hintEnglish: 'En replaces de plus something. We say parler de, so en.',
   ),
   VerbItem(
     id: 'v8i7',
@@ -388,6 +418,7 @@ const List<VerbItem> verbItems = [
     options: ['aimerions', 'aimons', 'aimerons', 'aimions'],
     answer: 'aimerions',
     hint: 'Nous aimerions exprime un souhait poli, au conditionnel.',
+    hintEnglish: 'Nous aimerions expresses a polite wish, in the conditionnel. In English it is we would like.',
   ),
   VerbItem(
     id: 'v8i8',
@@ -400,5 +431,6 @@ const List<VerbItem> verbItems = [
     options: ['jouait', 'a joué', 'joue', 'jouera'],
     answer: 'jouait',
     hint: 'Chaque jour montre une habitude du passé, l\u2019imparfait.',
+    hintEnglish: 'Chaque jour shows a habit from the past, so the imparfait.',
   ),
 ];

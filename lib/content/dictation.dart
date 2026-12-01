@@ -13,6 +13,7 @@ const List<DictationItem> dictationItems = [
     stream: FrenchStream.core,
     text: 'Je mange une pomme rouge dans la cuisine.',
     hint: 'Écoute bien le son des mots. Pomme et rouge sont des mots faciles.',
+    hintEnglish: 'Listen for the sound of each word. Pomme and rouge are easy words.',
   ),
   DictationItem(
     id: 'd7c2',
@@ -20,6 +21,7 @@ const List<DictationItem> dictationItems = [
     stream: FrenchStream.core,
     text: 'Mon chien dort sous la table du salon.',
     hint: 'Il y a un mot pour dire où dort le chien.',
+    hintEnglish: 'There is a word that says where the dog sleeps.',
   ),
   DictationItem(
     id: 'd7c3',
@@ -27,6 +29,7 @@ const List<DictationItem> dictationItems = [
     stream: FrenchStream.core,
     text: 'Hier, nous avons joué au soccer au parc.',
     hint: 'Hier montre que c\u2019est le passé composé. Écoute avons joué.',
+    hintEnglish: 'Hier shows it is the passé composé. Listen for avons joué.',
   ),
   DictationItem(
     id: 'd7c4',
@@ -34,6 +37,7 @@ const List<DictationItem> dictationItems = [
     stream: FrenchStream.core,
     text: 'Ma mère prépare un bon repas pour ma famille.',
     hint: 'Prépare est au présent. Bon s\u2019écrit avec un n.',
+    hintEnglish: 'Prépare is in the present. Bon is spelled with an n.',
   ),
   DictationItem(
     id: 'd7c5',
@@ -41,6 +45,7 @@ const List<DictationItem> dictationItems = [
     stream: FrenchStream.core,
     text: 'Les élèves sont contents de partir en vacances.',
     hint: 'Contents s\u2019accorde avec élèves, masculin pluriel.',
+    hintEnglish: 'Contents agrees with élèves, masculine plural.',
   ),
   DictationItem(
     id: 'd7c6',
@@ -48,6 +53,7 @@ const List<DictationItem> dictationItems = [
     stream: FrenchStream.core,
     text: 'Tu devrais boire de l\u2019eau quand il fait chaud.',
     hint: 'Devrais est le conditionnel. Écoute le son è.',
+    hintEnglish: 'Devrais is the conditionnel. Listen for the è sound.',
   ),
   // Grade 7, French Immersion
   DictationItem(
@@ -56,6 +62,7 @@ const List<DictationItem> dictationItems = [
     stream: FrenchStream.immersion,
     text: 'Quand j\u2019étais petit, je jouais au hockey chaque hiver.',
     hint: 'Deux verbes à l\u2019imparfait, étais et jouais, pour une habitude.',
+    hintEnglish: 'Two verbs in the imparfait, étais and jouais, for a habit.',
   ),
   DictationItem(
     id: 'd7i2',
@@ -63,6 +70,7 @@ const List<DictationItem> dictationItems = [
     stream: FrenchStream.immersion,
     text: 'Il pleuvait quand nous sommes sortis de la maison.',
     hint: 'Il pleuvait donne le décor, nous sommes sortis raconte l\u2019action.',
+    hintEnglish: 'Il pleuvait sets the scene, nous sommes sortis tells the action.',
   ),
   DictationItem(
     id: 'd7i3',
@@ -70,6 +78,7 @@ const List<DictationItem> dictationItems = [
     stream: FrenchStream.immersion,
     text: 'D\u2019abord, nous avons préparé le repas, et puis nous avons mangé ensemble.',
     hint: 'D\u2019abord et et puis organisent les actions dans l\u2019ordre.',
+    hintEnglish: 'D’abord and et puis put the actions in order.',
   ),
   DictationItem(
     id: 'd7i4',
@@ -77,6 +86,7 @@ const List<DictationItem> dictationItems = [
     stream: FrenchStream.immersion,
     text: 'Elle est la plus rapide de son équipe de soccer.',
     hint: 'La plus rapide est le superlatif. Écoute bien le son de rapide.',
+    hintEnglish: 'La plus rapide is the superlative. Listen carefully to rapide.',
   ),
   DictationItem(
     id: 'd7i5',
@@ -84,6 +94,7 @@ const List<DictationItem> dictationItems = [
     stream: FrenchStream.immersion,
     text: 'Si tu viens demain, nous jouerons au soccer après l\u2019école.',
     hint: 'Si avec le présent, puis le futur simple, jouerons.',
+    hintEnglish: 'Si with the present, then the futur simple, jouerons.',
   ),
   DictationItem(
     id: 'd7i6',
@@ -91,6 +102,7 @@ const List<DictationItem> dictationItems = [
     stream: FrenchStream.immersion,
     text: 'Les élèves ont fini leurs devoirs avant le dîner.',
     hint: 'Ont fini est le passé composé de finir. Leurs montre la possession.',
+    hintEnglish: 'Ont fini is the passé composé of finir. Leurs shows possession.',
   ),
   // Grade 8, Core French
   DictationItem(
@@ -99,6 +111,7 @@ const List<DictationItem> dictationItems = [
     stream: FrenchStream.core,
     text: 'Je lui ai donné mon livre hier après l\u2019école.',
     hint: 'Lui se place avant le verbe au passé composé.',
+    hintEnglish: 'Lui goes before the verb in the passé composé.',
   ),
   DictationItem(
     id: 'd8c2',
@@ -106,6 +119,7 @@ const List<DictationItem> dictationItems = [
     stream: FrenchStream.core,
     text: 'Elle n\u2019a jamais visité Paris, mais elle voudrait y aller.',
     hint: 'Ne, jamais entoure le verbe. Y remplace le lieu.',
+    hintEnglish: 'Ne plus jamais goes around the verb. Y replaces the place.',
   ),
   DictationItem(
     id: 'd8c3',
@@ -113,6 +127,7 @@ const List<DictationItem> dictationItems = [
     stream: FrenchStream.core,
     text: 'Si j\u2019avais de l\u2019argent, j\u2019achèterais un vélo rouge.',
     hint: 'Si avec l\u2019imparfait, puis le conditionnel, j\u2019achèterais.',
+    hintEnglish: 'Si with the imparfait, then the conditionnel, j’achèterais.',
   ),
   DictationItem(
     id: 'd8c4',
@@ -120,6 +135,7 @@ const List<DictationItem> dictationItems = [
     stream: FrenchStream.core,
     text: 'J\u2019avais fini mes devoirs avant le souper.',
     hint: 'J\u2019avais fini est le plus-que-parfait, encore plus ancien.',
+    hintEnglish: 'J’avais fini is the plus-que-parfait, even older.',
   ),
   DictationItem(
     id: 'd8c5',
@@ -127,6 +143,7 @@ const List<DictationItem> dictationItems = [
     stream: FrenchStream.core,
     text: 'Il m\u2019a dit qu\u2019il viendrait demain pour nous aider.',
     hint: 'Viendrait est le conditionnel dans le discours rapporté.',
+    hintEnglish: 'Viendrait is the conditionnel in reported speech.',
   ),
   DictationItem(
     id: 'd8c6',
@@ -134,6 +151,7 @@ const List<DictationItem> dictationItems = [
     stream: FrenchStream.core,
     text: 'C\u2019est le livre dont je t\u2019ai parlé la semaine dernière.',
     hint: 'Dont relie les deux parties de la phrase.',
+    hintEnglish: 'Dont joins the two parts of the sentence.',
   ),
   // Grade 8, French Immersion
   DictationItem(
@@ -142,6 +160,7 @@ const List<DictationItem> dictationItems = [
     stream: FrenchStream.immersion,
     text: 'Quand nous sommes arrivés, tout le monde dormait déjà dans la maison.',
     hint: 'Nous sommes arrivés est le passé composé, dormait est l\u2019imparfait.',
+    hintEnglish: 'Nous sommes arrivés is the passé composé, dormait is the imparfait.',
   ),
   DictationItem(
     id: 'd8i2',
@@ -149,6 +168,7 @@ const List<DictationItem> dictationItems = [
     stream: FrenchStream.immersion,
     text: 'Le professeur nous a demandé si nous avions compris la leçon.',
     hint: 'Avions compris est le plus-que-parfait après si.',
+    hintEnglish: 'Avions compris is the plus-que-parfait after si.',
   ),
   DictationItem(
     id: 'd8i3',
@@ -156,6 +176,7 @@ const List<DictationItem> dictationItems = [
     stream: FrenchStream.immersion,
     text: 'Elle s\u2019est levée tôt pour ne pas manquer son autobus.',
     hint: 'S\u2019est levée est un verbe pronominal au passé composé.',
+    hintEnglish: 'S’est levée is a reflexive verb in the passé composé.',
   ),
   DictationItem(
     id: 'd8i4',
@@ -163,6 +184,7 @@ const List<DictationItem> dictationItems = [
     stream: FrenchStream.immersion,
     text: 'Ils ont décidé de rester parce qu\u2019il faisait trop froid dehors.',
     hint: 'Parce que donne la raison, faisait est l\u2019imparfait.',
+    hintEnglish: 'Parce que gives the reason, faisait is the imparfait.',
   ),
   DictationItem(
     id: 'd8i5',
@@ -170,6 +192,7 @@ const List<DictationItem> dictationItems = [
     stream: FrenchStream.immersion,
     text: 'Si nous partons maintenant, nous arriverons avant la nuit.',
     hint: 'Si avec le présent, puis le futur simple, arriverons.',
+    hintEnglish: 'Si with the present, then the futur simple, arriverons.',
   ),
   DictationItem(
     id: 'd8i6',
@@ -177,5 +200,6 @@ const List<DictationItem> dictationItems = [
     stream: FrenchStream.immersion,
     text: 'Je ne connais personne qui parle japonais dans mon école.',
     hint: 'Ne, personne veut dire aucun être humain.',
+    hintEnglish: 'Ne plus personne means no human being at all.',
   ),
 ];

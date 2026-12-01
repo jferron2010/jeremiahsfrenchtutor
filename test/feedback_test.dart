@@ -171,4 +171,70 @@ void main() {
       expect(words.every((w) => w.status == WordStatus.correct), isTrue);
     });
   });
+
+  group('English explanations in writing feedback', () {
+    const prompt = WritingPrompt(
+      id: 'test',
+      grade: GradeLevel.seven,
+      stream: FrenchStream.core,
+      title: 'Test',
+      genre: 'Test',
+      situation: 'Test.',
+      minSentences: 4,
+      targets: ['Utilise le passé composé deux fois'],
+      helpWords: [],
+    );
+
+    test('every feedback item carries an English explanation', () {
+      const text =
+          "Bonjour mon ami! Je suis en vacances à la plage. Hier, j'ai nagé dans les vagues et j'ai construit un château de sable. Le soleil est beau et je suis content. Salut!";
+      final items = analyzeParagraph(text, prompt);
+      expect(items, isNotEmpty);
+      for (final item in items) {
+        expect(item.english, isNotEmpty, reason: item.message);
+        expect(item.english.contains('\u2014'), isFalse, reason: item.english);
+        expect(item.english.contains('\u2013'), isFalse, reason: item.english);
+        expect(item.english.contains(' - '), isFalse, reason: item.english);
+      }
+    });
+
+    test('a fully correct paragraph still shows English notes on why', () {
+      const text =
+          "Bonjour mon ami! Je suis en vacances à la plage. Hier, j'ai nagé dans les vagues et j'ai construit un château de sable. Le soleil est beau et je suis content. Salut!";
+      final items = analyzeParagraph(text, prompt);
+      expect(items.every((i) => i.passed), isTrue);
+      expect(items.every((i) => i.english.isNotEmpty), isTrue);
+      final target = items.firstWhere((i) => i.message.contains('passé composé'));
+      expect(target.english, contains('passé composé'));
+    });
+
+    test('a failed check explains the rule in English', () {
+      final items = analyzeParagraph(
+        "Bonjour. Je suis content. Le soleil est beau. J'aime le soccer.",
+        prompt,
+      );
+      final target = items.firstWhere((i) => i.message.contains('passé composé'));
+      expect(target.passed, isFalse);
+      expect(target.english, contains('passé composé'));
+      expect(target.english, contains('avoir'));
+    });
+
+    test('targetEnglish covers the grammar targets', () {
+      expect(targetEnglish('Utilise le passé composé deux fois', true), contains('passé composé'));
+      expect(targetEnglish('Utilise l\u2019imparfait pour le décor', false), contains('imparfait'));
+      expect(targetEnglish('Utilise le conditionnel une fois', true), contains('would'));
+      expect(targetEnglish('Utilise le superlatif une fois', true), contains('most'));
+      expect(targetEnglish('Utilise tu devrais deux fois', true), contains('you should'));
+      expect(targetEnglish('Donne une raison avec parce que', false), contains('because'));
+    });
+
+    test('dictation summary explains each outcome in English', () {
+      final perfect = scoreDictation('Je mange une pomme.', 'Je mange une pomme');
+      expect(dictationEnglishSummary(perfect), contains('Perfect'));
+      final accent = scoreDictation('Les élèves sont contents.', 'Les eleves sont contents.');
+      expect(dictationEnglishSummary(accent), contains('accent'));
+      final wrong = scoreDictation('Le chat dort.', 'Le chien dort.');
+      expect(dictationEnglishSummary(wrong), contains('different'));
+    });
+  });
 }

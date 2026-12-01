@@ -121,12 +121,49 @@ class ProgressService extends ChangeNotifier {
   }
 }
 
+/// Pick the clearest French voice from the list the device or browser
+/// offers. Natural and enhanced voices come first, then Google and
+/// Microsoft voices, then any other French voice. Returns null when no
+/// French voice is available. Each voice is a map with name and locale
+/// keys, as returned by flutter_tts getVoices.
+Map<String, String>? selectFrenchVoice(List<dynamic> voices) {
+  Map<String, String>? best;
+  var bestScore = -1;
+  for (final voice in voices) {
+    if (voice is! Map) continue;
+    final name = voice['name']?.toString() ?? '';
+    final locale = voice['locale']?.toString() ?? '';
+    if (!locale.toLowerCase().startsWith('fr')) continue;
+    final lowerName = name.toLowerCase();
+    var score = 0;
+    if (lowerName.contains('natural')) score += 100;
+    if (lowerName.contains('enhanced')) score += 80;
+    if (lowerName.contains('neural')) score += 80;
+    if (lowerName.contains('google')) score += 30;
+    if (lowerName.contains('microsoft')) score += 30;
+    if (lowerName.contains('online')) score += 10;
+    final lowerLocale = locale.toLowerCase();
+    if (lowerLocale == 'fr-fr') score += 10;
+    if (lowerLocale == 'fr-ca') score += 5;
+    if (score > bestScore) {
+      bestScore = score;
+      best = {'name': name, 'locale': locale};
+    }
+  }
+  return best;
+}
+
 /// Text to speech using the device voice. Works offline when French
 /// voice data is installed on the device. On the web it uses the
 /// browser speech synthesis, so it needs a French voice in the
 /// browser, which the browser usually provides from the system.
 class TtsService {
   final FlutterTts _tts = FlutterTts();
+
+  /// Speech rate for dictation. Slightly slower than normal so the
+  /// words are easier to hear. The old rate was 0.8, so 0.7 is a
+  /// modest step down from what the app already used.
+  static const double speechRate = 0.7;
 
   Future<bool> get frenchAvailable async {
     // On the web the browser loads its voices a moment after the page
@@ -141,13 +178,8 @@ class TtsService {
 
   Future<bool> _hasFrenchVoice() async {
     try {
-      final voices = await _tts.getLanguages as dynamic;
-      if (voices is List) {
-        for (final v in voices) {
-          final lang = v.toString().toLowerCase();
-          if (lang.startsWith('fr')) return true;
-        }
-      }
+      final voices = await _tts.getVoices as dynamic;
+      if (voices is List) return selectFrenchVoice(voices) != null;
     } catch (_) {
       // Fall through to the direct check below.
     }
@@ -161,13 +193,22 @@ class TtsService {
 
   Future<bool> speak(String text) async {
     try {
-      // Set the language on every call, not just the first one. On
-      // the web the browser voices load after the page opens, so an
-      // early call may find no French voice yet. Setting it again
-      // later picks the voice up once it is there.
+      // Set the language, rate, and voice on every call, not just the
+      // first one. On the web the browser voices load after the page
+      // opens, so an early call may find no French voice yet. Setting
+      // them again later picks the voice up once it is there.
       await _tts.setLanguage('fr-FR');
-      await _tts.setSpeechRate(0.8);
+      await _tts.setSpeechRate(speechRate);
       await _tts.setPitch(1.0);
+      try {
+        final voices = await _tts.getVoices as dynamic;
+        if (voices is List) {
+          final voice = selectFrenchVoice(voices);
+          if (voice != null) await _tts.setVoice(voice);
+        }
+      } catch (_) {
+        // Speaking still works with the default French voice.
+      }
       await _tts.speak(text);
       return true;
     } catch (_) {

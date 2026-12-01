@@ -186,6 +186,7 @@ class _WritingScreenState extends State<WritingScreen> {
                   color: item.passed ? Colors.green : Colors.red,
                 ),
                 title: Text(item.message),
+                subtitle: Text('In English: ${item.english}'),
               ),
             const SizedBox(height: 8),
             const Text(
@@ -387,7 +388,7 @@ class _ReadingDetailScreenState extends State<ReadingDetailScreen> {
                 ],
               ),
             ),
-            if (_checked)
+            if (_checked) ...[
               Text(
                 _mcAnswers[i] == passage.mcQuestions[i].answerIndex
                     ? 'Bonne réponse!'
@@ -399,6 +400,12 @@ class _ReadingDetailScreenState extends State<ReadingDetailScreen> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
+              const SizedBox(height: 4),
+              Text(
+                'In English: ${passage.mcQuestions[i].explanationEnglish}',
+                style: const TextStyle(fontStyle: FontStyle.italic),
+              ),
+            ],
           ],
           const SizedBox(height: 16),
           const Text('Questions écrites. Écris ta réponse en français.', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -412,7 +419,7 @@ class _ReadingDetailScreenState extends State<ReadingDetailScreen> {
               maxLines: 2,
               decoration: const InputDecoration(border: OutlineInputBorder()),
             ),
-            if (_checked)
+            if (_checked) ...[
               Text(
                 checkShortAnswer(
                   _shortControllers[i]?.text ?? '',
@@ -430,6 +437,12 @@ class _ReadingDetailScreenState extends State<ReadingDetailScreen> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
+              const SizedBox(height: 4),
+              Text(
+                'In English: ${passage.shortQuestions[i].explanationEnglish}',
+                style: const TextStyle(fontStyle: FontStyle.italic),
+              ),
+            ],
           ],
           const SizedBox(height: 24),
           if (!_checked)

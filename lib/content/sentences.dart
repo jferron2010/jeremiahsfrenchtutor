@@ -23,6 +23,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Les', 'filles', 'sont', 'contentes'],
     correct: 'Les filles sont contentes.',
     focus: 'L\u2019adjectif s\u2019accorde avec le nom. Filles est f\u00e9minin pluriel, donc contentes.',
+    focusEnglish: 'Adjectives agree with the noun. Filles is feminine plural, so contentes takes an e and an s.',
   ),
   SentenceItem(
     id: 's7c2',
@@ -31,6 +32,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Nous', 'allons', 'à', 'l\u2019école', 'en', 'autobus'],
     correct: 'Nous allons à l\u2019école en autobus.',
     focus: 'Le verbe aller, puis à pour le lieu et en pour le transport.',
+    focusEnglish: 'The verb aller, then à for the place and en for the transport.',
   ),
   SentenceItem(
     id: 's7c3',
@@ -39,6 +41,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Hier', 'j\u2019ai', 'visité', 'ma', 'grand-mère'],
     correct: 'Hier, j\u2019ai visité ma grand-mère.',
     focus: 'Le passé composé avec avoir. Le participe visité ne change pas avec avoir.',
+    focusEnglish: 'The passé composé with avoir. With avoir the past participle never changes.',
   ),
   SentenceItem(
     id: 's7c4',
@@ -47,6 +50,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Ils', 'sont', 'allés', 'au', 'parc'],
     correct: 'Ils sont allés au parc.',
     focus: 'Le passé composé avec être. Le participe s\u2019accorde avec le sujet, allés.',
+    focusEnglish: 'The passé composé with être. The past participle agrees with the subject, so allés.',
   ),
   SentenceItem(
     id: 's7c5',
@@ -55,6 +59,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Ma', 'mère', 'prépare', 'un', 'bon', 'repas'],
     correct: 'Ma mère prépare un bon repas.',
     focus: 'Bon est un adjectif qui se place avant le nom.',
+    focusEnglish: 'Bon is an adjective that goes before the noun.',
   ),
   SentenceItem(
     id: 's7c6',
@@ -63,6 +68,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Le', 'chat', 'dort', 'sous', 'la', 'table'],
     correct: 'Le chat dort sous la table.',
     focus: 'Le sujet, puis le verbe, puis le complément de lieu.',
+    focusEnglish: 'Subject, then verb, then the place.',
   ),
   SentenceItem(
     id: 's7c7',
@@ -71,6 +77,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Tu', 'devrais', 'boire', 'de', 'l\u2019eau'],
     correct: 'Tu devrais boire de l\u2019eau.',
     focus: 'Tu devrais est le conditionnel poli pour donner un conseil.',
+    focusEnglish: 'Tu devrais is the polite conditional, used to give advice. In English it is you should.',
   ),
   SentenceItem(
     id: 's7c8',
@@ -79,6 +86,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Elle', 'a', 'mangé', 'une', 'pomme'],
     correct: 'Elle a mangé une pomme.',
     focus: 'Le passé composé avec avoir. Le participe mangé ne change pas.',
+    focusEnglish: 'The passé composé with avoir. The past participle does not change.',
   ),
   // Grade 7, French Immersion
   SentenceItem(
@@ -88,6 +96,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Quand', 'j\u2019étais', 'petit', 'je', 'jouais', 'au', 'hockey', 'chaque', 'hiver'],
     correct: 'Quand j\u2019étais petit, je jouais au hockey chaque hiver.',
     focus: 'L\u2019imparfait décrit une habitude du passé. Chaque hiver montre que cela se répétait.',
+    focusEnglish: 'The imparfait describes a habit from the past. Chaque hiver shows it happened again and again.',
   ),
   SentenceItem(
     id: 's7i2',
@@ -96,6 +105,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Elle', 'est', 'la', 'plus', 'rapide', 'de', 'son', 'équipe'],
     correct: 'Elle est la plus rapide de son équipe.',
     focus: 'Le superlatif, le plus rapide, compare une personne à tout le groupe.',
+    focusEnglish: 'The superlative, le plus rapide, compares one person with the whole group. In English it is the fastest.',
   ),
   SentenceItem(
     id: 's7i3',
@@ -104,6 +114,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['D\u2019abord', 'nous', 'avons', 'préparé', 'le', 'repas', 'et', 'puis', 'nous', 'avons', 'mangé', 'ensemble'],
     correct: 'D\u2019abord, nous avons préparé le repas, et puis nous avons mangé ensemble.',
     focus: 'Les mots de liaison d\u2019abord et et puis organisent le récit dans l\u2019ordre.',
+    focusEnglish: 'Linking words like d’abord and et puis put the story in order.',
   ),
   SentenceItem(
     id: 's7i4',
@@ -112,6 +123,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Il', 'pleuvait', 'quand', 'nous', 'sommes', 'sortis', 'de', 'la', 'maison'],
     correct: 'Il pleuvait quand nous sommes sortis de la maison.',
     focus: 'L\u2019imparfait donne le décor, le passé composé raconte l\u2019action qui arrive.',
+    focusEnglish: 'The imparfait sets the scene, the passé composé tells the action that happens.',
   ),
   SentenceItem(
     id: 's7i5',
@@ -120,6 +132,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Les', 'élèves', 'ont', 'fini', 'leurs', 'devoirs', 'avant', 'le', 'dîner'],
     correct: 'Les élèves ont fini leurs devoirs avant le dîner.',
     focus: 'Finir au passé composé avec avoir. Le participe fini ne change pas.',
+    focusEnglish: 'Finir in the passé composé with avoir. The past participle fini does not change.',
   ),
   SentenceItem(
     id: 's7i6',
@@ -128,6 +141,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Si', 'tu', 'viens', 'demain', 'nous', 'jouerons', 'au', 'soccer'],
     correct: 'Si tu viens demain, nous jouerons au soccer.',
     focus: 'Après si, on utilise le présent, puis le futur simple pour ce qui va arriver.',
+    focusEnglish: 'After si use the present, then the futur simple for what will happen.',
   ),
   SentenceItem(
     id: 's7i7',
@@ -136,6 +150,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Mon', 'frère', 'aîné', 'lit', 'un', 'livre', 'intéressant'],
     correct: 'Mon frère aîné lit un livre intéressant.',
     focus: 'Aîné et intéressant sont des adjectifs qui se placent après le nom.',
+    focusEnglish: 'Aîné and intéressant are adjectives that go after the noun.',
   ),
   SentenceItem(
     id: 's7i8',
@@ -144,6 +159,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Nous', 'devons', 'partir', 'tôt', 'pour', 'arriver', 'à', 'l\u2019heure'],
     correct: 'Nous devons partir tôt pour arriver à l\u2019heure.',
     focus: 'Devoir suivi d\u2019un infinitif, puis pour suivi d\u2019un infinitif pour dire le but.',
+    focusEnglish: 'Devoir plus an infinitive, then pour plus an infinitive to say the purpose.',
   ),
   // Grade 8, Core French
   SentenceItem(
@@ -153,6 +169,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Je', 'lui', 'ai', 'donné', 'mon', 'livre', 'hier'],
     correct: 'Je lui ai donné mon livre hier.',
     focus: 'Lui remplace à une personne et se place avant le verbe.',
+    focusEnglish: 'Lui replaces à plus a person and goes before the verb.',
   ),
   SentenceItem(
     id: 's8c2',
@@ -161,6 +178,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Nous', 'en', 'avons', 'parlé', 'avec', 'nos', 'amis'],
     correct: 'Nous en avons parlé avec nos amis.',
     focus: 'En remplace de quelque chose et se place avant le verbe.',
+    focusEnglish: 'En replaces de plus something and goes before the verb.',
   ),
   SentenceItem(
     id: 's8c3',
@@ -169,6 +187,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Si', 'j\u2019avais', 'de', 'l\u2019argent', 'j\u2019achèterais', 'un', 'vélo'],
     correct: 'Si j\u2019avais de l\u2019argent, j\u2019achèterais un vélo.',
     focus: 'Si avec l\u2019imparfait, puis le conditionnel pour parler d\u2019un rêve.',
+    focusEnglish: 'Si with the imparfait, then the conditionnel to talk about a dream. In English it is would.',
   ),
   SentenceItem(
     id: 's8c4',
@@ -177,6 +196,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Elle', 'n\u2019a', 'jamais', 'visité', 'Paris'],
     correct: 'Elle n\u2019a jamais visité Paris.',
     focus: 'La négation ne, jamais entoure le verbe au passé composé.',
+    focusEnglish: 'The negative ne plus jamais goes around the verb in the passé composé.',
   ),
   SentenceItem(
     id: 's8c5',
@@ -185,6 +205,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['J\u2019avais', 'fini', 'mes', 'devoirs', 'avant', 'le', 'souper'],
     correct: 'J\u2019avais fini mes devoirs avant le souper.',
     focus: 'Le plus-que-parfait, j\u2019avais fini, parle d\u2019une action encore plus ancienne.',
+    focusEnglish: 'The plus-que-parfait, j’avais fini, talks about an even older action. In English it is had finished.',
   ),
   SentenceItem(
     id: 's8c6',
@@ -193,6 +214,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Tu', 'dois', 'les', 'écouter', 'attentivement'],
     correct: 'Tu dois les écouter attentivement.',
     focus: 'Les remplace les personnes et se place avant l\u2019infinitif écouter.',
+    focusEnglish: 'Les replaces the people and goes before the infinitive écouter.',
   ),
   SentenceItem(
     id: 's8c7',
@@ -201,6 +223,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Il', 'm\u2019a', 'dit', 'qu\u2019il', 'viendrait', 'demain'],
     correct: 'Il m\u2019a dit qu\u2019il viendrait demain.',
     focus: 'Dans le discours rapporté, le futur devient le conditionnel, viendrait.',
+    focusEnglish: 'In reported speech the future becomes the conditionnel, viendrait. In English it is would come.',
   ),
   SentenceItem(
     id: 's8c8',
@@ -209,6 +232,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['C\u2019est', 'le', 'livre', 'dont', 'je', 't\u2019ai', 'parlé'],
     correct: 'C\u2019est le livre dont je t\u2019ai parlé.',
     focus: 'Dont remplace de quelque chose et relie les deux parties de la phrase.',
+    focusEnglish: 'Dont replaces de plus something and joins the two parts of the sentence.',
   ),
   // Grade 8, French Immersion
   SentenceItem(
@@ -218,6 +242,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Quand', 'nous', 'sommes', 'arrivés', 'tout', 'le', 'monde', 'dormait', 'déjà'],
     correct: 'Quand nous sommes arrivés, tout le monde dormait déjà.',
     focus: 'Le passé composé pour l\u2019arrivée, l\u2019imparfait pour ce qui durait déjà.',
+    focusEnglish: 'The passé composé for the arrival, the imparfait for what was already going on.',
   ),
   SentenceItem(
     id: 's8i2',
@@ -226,6 +251,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Le', 'professeur', 'nous', 'a', 'demandé', 'si', 'nous', 'avions', 'compris', 'la', 'leçon'],
     correct: 'Le professeur nous a demandé si nous avions compris la leçon.',
     focus: 'Le discours rapporté avec si, et le plus-que-parfait pour l\u2019action antérieure.',
+    focusEnglish: 'Reported speech with si, and the plus-que-parfait for the earlier action.',
   ),
   SentenceItem(
     id: 's8i3',
@@ -234,6 +260,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Elle', 's\u2019est', 'levée', 'tôt', 'pour', 'ne', 'pas', 'manquer', 'son', 'autobus'],
     correct: 'Elle s\u2019est levée tôt pour ne pas manquer son autobus.',
     focus: 'Un verbe pronominal au passé composé avec être. Le participe s\u2019accorde, levée.',
+    focusEnglish: 'A reflexive verb in the passé composé with être. The past participle agrees, levée.',
   ),
   SentenceItem(
     id: 's8i4',
@@ -242,6 +269,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Voilà', 'le', 'film', 'que', 'tout', 'le', 'monde', 'recommande'],
     correct: 'Voilà le film que tout le monde recommande.',
     focus: 'Que relie le film à ce que tout le monde en dit.',
+    focusEnglish: 'Que joins the film to what everyone says about it.',
   ),
   SentenceItem(
     id: 's8i5',
@@ -250,6 +278,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Si', 'nous', 'partons', 'maintenant', 'nous', 'arriverons', 'avant', 'la', 'nuit'],
     correct: 'Si nous partons maintenant, nous arriverons avant la nuit.',
     focus: 'Si avec le présent, puis le futur simple pour la conséquence.',
+    focusEnglish: 'Si with the present, then the futur simple for the result.',
   ),
   SentenceItem(
     id: 's8i6',
@@ -258,6 +287,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Ils', 'ont', 'décidé', 'de', 'rester', 'parce', 'qu\u2019il', 'faisait', 'trop', 'froid'],
     correct: 'Ils ont décidé de rester parce qu\u2019il faisait trop froid.',
     focus: 'Parce que donne la raison, et l\u2019imparfait décrit le temps qu\u2019il faisait.',
+    focusEnglish: 'Parce que gives the reason, and the imparfait describes the weather.',
   ),
   SentenceItem(
     id: 's8i7',
@@ -266,6 +296,7 @@ const List<SentenceItem> sentenceItems = [
     words: ['Je', 'ne', 'connais', 'personne', 'qui', 'parle', 'japonais'],
     correct: 'Je ne connais personne qui parle japonais.',
     focus: 'La négation ne, personne veut dire aucun être humain.',
+    focusEnglish: 'The negative ne plus personne means no human being at all.',
   ),
   SentenceItem(
     id: 's8i8',
@@ -274,5 +305,6 @@ const List<SentenceItem> sentenceItems = [
     words: ['Donne-moi', 'ton', 'cahier', 'et', 'ouvre-le', 'à', 'la', 'page', 'dix'],
     correct: 'Donne-moi ton cahier et ouvre-le à la page dix.',
     focus: 'À l\u2019impératif, les pronoms se placent après le verbe et avec un trait d\u2019union.',
+    focusEnglish: 'In the imperative, pronouns go after the verb with a hyphen.',
   ),
 ];

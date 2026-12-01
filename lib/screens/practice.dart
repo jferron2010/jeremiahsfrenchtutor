@@ -189,6 +189,11 @@ class _SentenceScreenState extends State<SentenceScreen> {
                   Text(item.correct),
                   const SizedBox(height: 8),
                   Text(item.focus),
+                  const SizedBox(height: 8),
+                  Text(
+                    'In English: ${item.focusEnglish}',
+                    style: const TextStyle(fontStyle: FontStyle.italic),
+                  ),
                 ],
               ),
             ),
@@ -328,6 +333,11 @@ class _VerbScreenState extends State<VerbScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(item.hint),
+                  const SizedBox(height: 8),
+                  Text(
+                    'In English: ${item.hintEnglish}',
+                    style: const TextStyle(fontStyle: FontStyle.italic),
+                  ),
                 ],
               ),
             ),
@@ -515,7 +525,19 @@ class _DictationScreenState extends State<DictationScreen> {
               ],
             ),
             const SizedBox(height: 8),
+            const Text(
+              'Green is right. Orange is right but missing an accent. Red is wrong, the right word is in brackets.',
+              style: TextStyle(fontStyle: FontStyle.italic),
+            ),
+            const SizedBox(height: 8),
+            Text(dictationEnglishSummary(_results!)),
+            const SizedBox(height: 8),
             Text(item.hint),
+            const SizedBox(height: 4),
+            Text(
+              'In English: ${item.hintEnglish}',
+              style: const TextStyle(fontStyle: FontStyle.italic),
+            ),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _next,

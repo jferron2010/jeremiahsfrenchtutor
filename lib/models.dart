@@ -44,6 +44,9 @@ class SentenceItem {
   final String correct;
   final String focus;
 
+  /// Short English explanation of the same rule, shown under the French focus.
+  final String focusEnglish;
+
   const SentenceItem({
     required this.id,
     required this.grade,
@@ -51,6 +54,7 @@ class SentenceItem {
     required this.words,
     required this.correct,
     required this.focus,
+    required this.focusEnglish,
   });
 }
 
@@ -67,6 +71,9 @@ class VerbItem {
   final String answer;
   final String hint;
 
+  /// Short English explanation of the same rule, shown under the French hint.
+  final String hintEnglish;
+
   const VerbItem({
     required this.id,
     required this.grade,
@@ -78,6 +85,7 @@ class VerbItem {
     required this.options,
     required this.answer,
     required this.hint,
+    required this.hintEnglish,
   });
 
   String get sentenceWithBlank => '$sentenceBefore ______ $sentenceAfter'.trim();
@@ -91,12 +99,16 @@ class DictationItem {
   final String text;
   final String hint;
 
+  /// Short English explanation of the same point, shown under the French hint.
+  final String hintEnglish;
+
   const DictationItem({
     required this.id,
     required this.grade,
     required this.stream,
     required this.text,
     required this.hint,
+    required this.hintEnglish,
   });
 }
 
@@ -130,10 +142,14 @@ class McQuestion {
   final List<String> options;
   final int answerIndex;
 
+  /// Short English explanation of where the answer is in the text.
+  final String explanationEnglish;
+
   const McQuestion({
     required this.question,
     required this.options,
     required this.answerIndex,
+    required this.explanationEnglish,
   });
 }
 
@@ -141,7 +157,14 @@ class ShortQuestion {
   final String question;
   final List<String> keywords;
 
-  const ShortQuestion({required this.question, required this.keywords});
+  /// Short English explanation of where the answer is in the text.
+  final String explanationEnglish;
+
+  const ShortQuestion({
+    required this.question,
+    required this.keywords,
+    required this.explanationEnglish,
+  });
 }
 
 /// One reading passage with questions. Vocab ids link to the word bank.

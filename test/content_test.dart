@@ -19,6 +19,7 @@ List<String> _allStrings() {
     out.addAll(s.words);
     out.add(s.correct);
     out.add(s.focus);
+    out.add(s.focusEnglish);
   }
   for (final v in verbItems) {
     out.add(v.sentenceBefore);
@@ -28,10 +29,12 @@ List<String> _allStrings() {
     out.addAll(v.options);
     out.add(v.answer);
     out.add(v.hint);
+    out.add(v.hintEnglish);
   }
   for (final d in dictationItems) {
     out.add(d.text);
     out.add(d.hint);
+    out.add(d.hintEnglish);
   }
   for (final w in writingPrompts) {
     out.add(w.title);
@@ -47,10 +50,12 @@ List<String> _allStrings() {
     for (final q in r.mcQuestions) {
       out.add(q.question);
       out.addAll(q.options);
+      out.add(q.explanationEnglish);
     }
     for (final q in r.shortQuestions) {
       out.add(q.question);
       out.addAll(q.keywords);
+      out.add(q.explanationEnglish);
     }
   }
   for (final v in vocabWords) {
@@ -228,6 +233,31 @@ void main() {
               .where((w) => w.grade == grade && w.stream == stream)
               .length;
           expect(count, greaterThanOrEqualTo(8), reason: '$grade $stream');
+        }
+      }
+    });
+  });
+
+  group('English explanations', () {
+    test('every sentence, verb, and dictation item has one', () {
+      for (final s in sentenceItems) {
+        expect(s.focusEnglish, isNotEmpty, reason: s.id);
+      }
+      for (final v in verbItems) {
+        expect(v.hintEnglish, isNotEmpty, reason: v.id);
+      }
+      for (final d in dictationItems) {
+        expect(d.hintEnglish, isNotEmpty, reason: d.id);
+      }
+    });
+
+    test('every reading question has one', () {
+      for (final r in readingPassages) {
+        for (final q in r.mcQuestions) {
+          expect(q.explanationEnglish, isNotEmpty, reason: r.id);
+        }
+        for (final q in r.shortQuestions) {
+          expect(q.explanationEnglish, isNotEmpty, reason: r.id);
         }
       }
     });
