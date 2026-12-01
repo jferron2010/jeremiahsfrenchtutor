@@ -330,6 +330,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late TextEditingController _nameController;
   late GradeLevel _grade;
   late FrenchStream _stream;
+  late SpeechSpeed _speed;
 
   @override
   void initState() {
@@ -338,6 +339,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _nameController = TextEditingController(text: profile.name);
     _grade = profile.grade;
     _stream = profile.stream;
+    _speed = widget.progress.speechSpeed;
   }
 
   @override
@@ -386,6 +388,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
               setState(() => _stream = selected.first);
             },
           ),
+          const SizedBox(height: 24),
+          const Text('Vitesse de la voix', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          SegmentedButton<SpeechSpeed>(
+            segments: const [
+              ButtonSegment(value: SpeechSpeed.slow, label: Text('Lente')),
+              ButtonSegment(value: SpeechSpeed.normal, label: Text('Normale')),
+            ],
+            selected: {_speed},
+            onSelectionChanged: (selected) {
+              setState(() => _speed = selected.first);
+            },
+          ),
           const SizedBox(height: 32),
           FilledButton(
             onPressed: () async {
@@ -397,6 +412,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   stream: _stream,
                 ),
               );
+              await widget.progress.saveSpeechSpeed(_speed);
               if (context.mounted) Navigator.of(context).pop();
             },
             child: const Text('Enregistrer'),

@@ -402,7 +402,10 @@ class _DictationScreenState extends State<DictationScreen> {
   }
 
   Future<void> _play() async {
-    final ok = await widget.tts.speak(_items[_index].text);
+    final ok = await widget.tts.speak(
+      _items[_index].text,
+      speed: widget.progress.speechSpeed,
+    );
     setState(() => _played = ok);
   }
 

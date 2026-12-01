@@ -5,6 +5,13 @@ enum GradeLevel { seven, eight }
 
 enum FrenchStream { core, immersion }
 
+/// Dictation speech speed. Slow is the default.
+enum SpeechSpeed { slow, normal }
+
+extension SpeechSpeedLabel on SpeechSpeed {
+  String get label => this == SpeechSpeed.slow ? 'Lente' : 'Normale';
+}
+
 extension GradeLevelLabel on GradeLevel {
   String get label => this == GradeLevel.seven ? '7e année' : '8e année';
   int get number => this == GradeLevel.seven ? 7 : 8;

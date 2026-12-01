@@ -42,6 +42,20 @@ class ProgressService extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Dictation speech speed. Slow is the default.
+  SpeechSpeed get speechSpeed {
+    final value = prefs.getString('speechSpeed') ?? 'slow';
+    return value == 'normal' ? SpeechSpeed.normal : SpeechSpeed.slow;
+  }
+
+  Future<void> saveSpeechSpeed(SpeechSpeed speed) async {
+    await prefs.setString(
+      'speechSpeed',
+      speed == SpeechSpeed.normal ? 'normal' : 'slow',
+    );
+    notifyListeners();
+  }
+
   // Scores per skill: correct and total attempts.
   int correctFor(String skill) => prefs.getInt('correct_$skill') ?? 0;
   int totalFor(String skill) => prefs.getInt('total_$skill') ?? 0;
@@ -153,17 +167,31 @@ Map<String, String>? selectFrenchVoice(List<dynamic> voices) {
   return best;
 }
 
+/// Speech rate for dictation, per platform, because flutter_tts uses a
+/// different scale on each one. On Android the plugin multiplies the Dart
+/// rate by 2.0 before handing it to the system, so Dart 0.5 is normal
+/// speed there. On the web the rate goes straight to the browser, where
+/// 1.0 is normal. Slow is clearly slower than v1.0.0 on both: v1.0.0
+/// used 0.8 everywhere, which was 1.6 times normal on Android and 0.8
+/// times normal on the web. The voice ranking in v1.0.1 also picked
+/// natural voices, which speak faster than the old default voice, so a
+/// small rate cut on its own could not make the speech sound slower.
+/// Slow now cuts the rate well below normal on each platform instead.
+double speechRateFor(SpeechSpeed speed, {required bool isWeb}) {
+  switch (speed) {
+    case SpeechSpeed.slow:
+      return isWeb ? 0.65 : 0.35;
+    case SpeechSpeed.normal:
+      return isWeb ? 1.0 : 0.5;
+  }
+}
+
 /// Text to speech using the device voice. Works offline when French
 /// voice data is installed on the device. On the web it uses the
 /// browser speech synthesis, so it needs a French voice in the
 /// browser, which the browser usually provides from the system.
 class TtsService {
   final FlutterTts _tts = FlutterTts();
-
-  /// Speech rate for dictation. Slightly slower than normal so the
-  /// words are easier to hear. The old rate was 0.8, so 0.7 is a
-  /// modest step down from what the app already used.
-  static const double speechRate = 0.7;
 
   Future<bool> get frenchAvailable async {
     // On the web the browser loads its voices a moment after the page
@@ -191,14 +219,16 @@ class TtsService {
     }
   }
 
-  Future<bool> speak(String text) async {
+  Future<bool> speak(String text, {SpeechSpeed speed = SpeechSpeed.slow}) async {
     try {
-      // Set the language, rate, and voice on every call, not just the
-      // first one. On the web the browser voices load after the page
-      // opens, so an early call may find no French voice yet. Setting
-      // them again later picks the voice up once it is there.
+      // Set the language and pitch first, then pick the voice, and set
+      // the rate AFTER the voice on every call. The rate is what makes
+      // the speech slow, and applying it last means a voice change can
+      // never silently reset it back to normal speed. On the web the
+      // browser voices load after the page opens, so an early call may
+      // find no French voice yet. Setting everything again on each call
+      // picks the voice up once it is there.
       await _tts.setLanguage('fr-FR');
-      await _tts.setSpeechRate(speechRate);
       await _tts.setPitch(1.0);
       try {
         final voices = await _tts.getVoices as dynamic;
@@ -209,6 +239,7 @@ class TtsService {
       } catch (_) {
         // Speaking still works with the default French voice.
       }
+      await _tts.setSpeechRate(speechRateFor(speed, isWeb: kIsWeb));
       await _tts.speak(text);
       return true;
     } catch (_) {

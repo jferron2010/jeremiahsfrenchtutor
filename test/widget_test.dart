@@ -193,4 +193,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('8e année'), findsOneWidget);
   });
+
+  testWidgets('settings save the speech speed', (tester) async {
+    await _pumpHome(tester);
+    await tester.tap(find.byIcon(Icons.settings));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Vitesse de la voix'), findsOneWidget);
+    expect(find.text('Lente'), findsOneWidget);
+    await tester.tap(find.text('Normale'));
+    await tester.pump();
+    await tester.tap(find.text('Enregistrer'));
+    await tester.pumpAndSettle();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('speechSpeed'), 'normal');
+  });
 }
