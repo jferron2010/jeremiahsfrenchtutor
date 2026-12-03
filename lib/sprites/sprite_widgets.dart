@@ -185,7 +185,10 @@ class _AnimatedSpriteViewState extends State<AnimatedSpriteView>
 class RarityChip extends StatelessWidget {
   final Rarity rarity;
 
-  const RarityChip({super.key, required this.rarity});
+  /// Shows the English rarity label on the translated stats page.
+  final bool english;
+
+  const RarityChip({super.key, required this.rarity, this.english = false});
 
   @override
   Widget build(BuildContext context) {
@@ -198,7 +201,7 @@ class RarityChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
-        rarity.label,
+        english ? rarity.labelEn : rarity.label,
         style: TextStyle(fontWeight: FontWeight.bold, color: color),
       ),
     );
@@ -349,4 +352,23 @@ String formatDateFr(String dateKey) {
     return dateKey;
   }
   return '$day ${_frenchMonths[month - 1]} $year';
+}
+
+const _englishMonths = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+/// Renders a yyyy-mm-dd key as an English date for the translated
+/// stats page, for example December 2, 2026.
+String formatDateEn(String dateKey) {
+  final parts = dateKey.split('-');
+  if (parts.length != 3) return dateKey;
+  final year = int.tryParse(parts[0]);
+  final month = int.tryParse(parts[1]);
+  final day = int.tryParse(parts[2]);
+  if (year == null || month == null || day == null || month < 1 || month > 12) {
+    return dateKey;
+  }
+  return '${_englishMonths[month - 1]} $day, $year';
 }

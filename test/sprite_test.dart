@@ -86,6 +86,47 @@ void main() {
       expect(Rarity.epique.label, 'Épique');
       expect(Rarity.legendaire.label, 'Légendaire');
     });
+
+    test('every sprite has stats in range and a signature move', () {
+      final moveNames = <String>{};
+      for (final sprite in spriteCatalog) {
+        for (final stat in [sprite.force, sprite.defense, sprite.pv]) {
+          expect(stat, inInclusiveRange(1, 100), reason: sprite.id);
+        }
+        expect(sprite.puissance, sprite.force + sprite.defense + sprite.pv);
+        expect(sprite.moveName, isNotEmpty, reason: sprite.id);
+        expect(sprite.moveDescription, isNotEmpty, reason: sprite.id);
+        moveNames.add(sprite.moveName);
+      }
+      expect(moveNames.length, spriteCatalog.length);
+    });
+
+    test('average stat total ascends with rarity', () {
+      double average(Rarity r) {
+        final sprites = spriteCatalog.where((s) => s.rarity == r).toList();
+        return sprites.map((s) => s.puissance).reduce((a, b) => a + b) / sprites.length;
+      }
+
+      expect(average(Rarity.commun), lessThan(average(Rarity.rare)));
+      expect(average(Rarity.rare), lessThan(average(Rarity.epique)));
+      expect(average(Rarity.epique), lessThan(average(Rarity.legendaire)));
+    });
+
+    test('every sprite and accomplishment has English content', () {
+      for (final sprite in spriteCatalog) {
+        expect(sprite.nameEn, isNotEmpty, reason: sprite.id);
+        expect(sprite.moveNameEn, isNotEmpty, reason: sprite.id);
+        expect(sprite.moveDescriptionEn, isNotEmpty, reason: sprite.id);
+      }
+      for (final a in accomplishments) {
+        expect(a.hintEn, isNotEmpty, reason: a.id);
+        expect(a.earnedEn, isNotEmpty, reason: a.id);
+      }
+      expect(Rarity.commun.labelEn, 'Common');
+      expect(Rarity.rare.labelEn, 'Rare');
+      expect(Rarity.epique.labelEn, 'Epic');
+      expect(Rarity.legendaire.labelEn, 'Legendary');
+    });
   });
 
   group('evaluation', () {
@@ -346,6 +387,25 @@ void main() {
       expect(formatDateFr('2026-12-02'), '2 décembre 2026');
       expect(formatDateFr('2027-01-15'), '15 janvier 2027');
       expect(formatDateFr('bad'), 'bad');
+    });
+
+    test('formatDateEn renders English dates', () {
+      expect(formatDateEn('2026-12-02'), 'December 2, 2026');
+      expect(formatDateEn('2027-01-15'), 'January 15, 2027');
+      expect(formatDateEn('bad'), 'bad');
+    });
+  });
+
+  group('stats language preference', () {
+    test('defaults to French and persists the choice', () async {
+      final sprites = await _service(_freshProfile());
+      expect(sprites.statsEnglish, isFalse);
+      await sprites.setStatsEnglish(true);
+      expect(sprites.statsEnglish, isTrue);
+
+      final prefs = await SharedPreferences.getInstance();
+      final rebuilt = SpriteService(prefs, ProgressService(prefs));
+      expect(rebuilt.statsEnglish, isTrue);
     });
   });
 }

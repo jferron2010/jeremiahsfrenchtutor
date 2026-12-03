@@ -130,6 +130,15 @@ class SpriteService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether the sprite stats page shows in English. French by
+  /// default; the choice persists across sprites and sessions.
+  bool get statsEnglish => prefs.getBool('sprite_statsEnglish') ?? false;
+
+  Future<void> setStatsEnglish(bool value) async {
+    await prefs.setBool('sprite_statsEnglish', value);
+    notifyListeners();
+  }
+
   // ---- Initialization and retroactive seeding ----
 
   void _ensureInitialized() {

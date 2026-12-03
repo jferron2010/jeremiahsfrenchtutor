@@ -129,6 +129,60 @@ void main() {
     expect(find.text('Première bonne réponse !'), findsOneWidget);
     expect(find.text('Gagné le 2 décembre 2026.'), findsOneWidget);
     expect(find.byType(AnimatedSpriteView), findsOneWidget);
+    // The stats page shows the three ratings and the signature move.
+    expect(find.text('Statistiques'), findsOneWidget);
+    expect(find.text('Force'), findsOneWidget);
+    expect(find.text('Défense'), findsOneWidget);
+    expect(find.text('PV'), findsOneWidget);
+    expect(find.text('48'), findsOneWidget);
+    expect(find.text('Puissance : 120'), findsOneWidget);
+    expect(find.text('Attaque spéciale'), findsOneWidget);
+    expect(find.text("Griffe d'ombre"), findsOneWidget);
+    expect(find.textContaining('griffes noires'), findsOneWidget);
+
+    // The toggle switches the whole stats page to English.
+    await tester.tap(find.text('Translate to English'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Strength'), findsOneWidget);
+    expect(find.text('Defense'), findsOneWidget);
+    expect(find.text('HP'), findsOneWidget);
+    expect(find.text('Statistics'), findsOneWidget);
+    expect(find.text('Power: 120'), findsOneWidget);
+    expect(find.text('Special Attack'), findsOneWidget);
+    expect(find.text('Shadow Claw'), findsOneWidget);
+    expect(find.textContaining('claws as black as the night'), findsOneWidget);
+    expect(find.text('Shadow Wolf'), findsWidgets);
+    expect(find.text('Common'), findsOneWidget);
+    expect(find.text('Earned on December 2, 2026.'), findsOneWidget);
+    expect(find.text('Force'), findsNothing);
+
+    // Tapping back restores French.
+    await tester.tap(find.text('Traduire en français'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Force'), findsOneWidget);
+    expect(find.text('Défense'), findsOneWidget);
+    expect(find.text('PV'), findsOneWidget);
+  });
+
+  testWidgets('stats page remembers the English choice', (tester) async {
+    await _pumpApp(tester, {
+      ..._fresh(),
+      'correct_phrases': 1,
+      'total_phrases': 1,
+      'sprite_statsEnglish': true,
+    });
+    expect(find.text('Bonne nouvelle !'), findsOneWidget);
+    await tester.tap(find.text('Super !'));
+    await tester.pumpAndSettle();
+
+    await _tapTile(tester, 'Mes sprites : 1 sur 26');
+    await tester.tap(find.text("Loup d'ombre"));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Strength'), findsOneWidget);
+    expect(find.text('Shadow Wolf'), findsWidgets);
+    expect(find.text('Traduire en français'), findsOneWidget);
   });
 
   testWidgets('locked sprite tap explains how to earn it', (tester) async {
@@ -141,5 +195,9 @@ void main() {
       find.textContaining('Pour le gagner : Obtiens 300 bonnes réponses.'),
       findsOneWidget,
     );
+    // Locked sprites keep their stats and move hidden.
+    expect(find.text('Force'), findsNothing);
+    expect(find.text('Statistiques'), findsNothing);
+    expect(find.text('Souffle du vide'), findsNothing);
   });
 }
