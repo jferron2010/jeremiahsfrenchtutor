@@ -11,6 +11,8 @@ import '../content/verbs.dart';
 import '../feedback.dart';
 import '../models.dart';
 import '../services.dart';
+import '../sprites/sprite_service.dart';
+import '../sprites/sprite_widgets.dart';
 
 List<T> _forProfile<T>(
   List<T> items,
@@ -27,8 +29,14 @@ List<T> _forProfile<T>(
 class SentenceScreen extends StatefulWidget {
   final Profile profile;
   final ProgressService progress;
+  final SpriteService sprites;
 
-  const SentenceScreen({super.key, required this.profile, required this.progress});
+  const SentenceScreen({
+    super.key,
+    required this.profile,
+    required this.progress,
+    required this.sprites,
+  });
 
   @override
   State<SentenceScreen> createState() => _SentenceScreenState();
@@ -80,6 +88,8 @@ class _SentenceScreenState extends State<SentenceScreen> {
       if (correct) _score++;
     });
     await widget.progress.recordAttempt('phrases', correct);
+    if (!mounted) return;
+    celebrateUnlocks(context, widget.sprites.recordAnswer(correct));
   }
 
   void _next() {
@@ -89,7 +99,12 @@ class _SentenceScreenState extends State<SentenceScreen> {
         _shuffleCurrent();
       });
     } else {
+      final unlocks = widget.sprites.recordSetFinished(
+        'phrases',
+        perfect: _score == _items.length,
+      );
       setState(() => _index = _items.length);
+      celebrateUnlocks(context, unlocks);
     }
   }
 
@@ -212,8 +227,14 @@ class _SentenceScreenState extends State<SentenceScreen> {
 class VerbScreen extends StatefulWidget {
   final Profile profile;
   final ProgressService progress;
+  final SpriteService sprites;
 
-  const VerbScreen({super.key, required this.profile, required this.progress});
+  const VerbScreen({
+    super.key,
+    required this.profile,
+    required this.progress,
+    required this.sprites,
+  });
 
   @override
   State<VerbScreen> createState() => _VerbScreenState();
@@ -247,6 +268,8 @@ class _VerbScreenState extends State<VerbScreen> {
       if (correct) _score++;
     });
     await widget.progress.recordAttempt('verbes', correct);
+    if (!mounted) return;
+    celebrateUnlocks(context, widget.sprites.recordAnswer(correct));
   }
 
   void _next() {
@@ -257,7 +280,12 @@ class _VerbScreenState extends State<VerbScreen> {
         _checked = false;
       });
     } else {
+      final unlocks = widget.sprites.recordSetFinished(
+        'verbes',
+        perfect: _score == _items.length,
+      );
       setState(() => _index = _items.length);
+      celebrateUnlocks(context, unlocks);
     }
   }
 
@@ -357,12 +385,14 @@ class DictationScreen extends StatefulWidget {
   final Profile profile;
   final ProgressService progress;
   final TtsService tts;
+  final SpriteService sprites;
 
   const DictationScreen({
     super.key,
     required this.profile,
     required this.progress,
     required this.tts,
+    required this.sprites,
   });
 
   @override
@@ -378,6 +408,7 @@ class _DictationScreenState extends State<DictationScreen> {
   int _score = 0;
   int _maxScore = 0;
   bool _played = false;
+  bool _allPerfect = true;
 
   @override
   void initState() {
@@ -413,12 +444,19 @@ class _DictationScreenState extends State<DictationScreen> {
     final results = scoreDictation(_items[_index].text, _controller.text);
     final points = dictationPoints(results);
     final max = results.length * 2;
+    final clean = results.every((w) => w.status != WordStatus.wrong);
+    if (points < max) _allPerfect = false;
     setState(() {
       _results = results;
       _score += points;
       _maxScore += max;
     });
     await widget.progress.recordPoints('dictee', points, max);
+    if (!mounted) return;
+    celebrateUnlocks(
+      context,
+      widget.sprites.recordDictationSentence(clean: clean),
+    );
   }
 
   void _next() {
@@ -430,7 +468,12 @@ class _DictationScreenState extends State<DictationScreen> {
         _played = false;
       });
     } else {
+      final unlocks = widget.sprites.recordSetFinished(
+        'dictee',
+        perfect: _allPerfect,
+      );
       setState(() => _index = _items.length);
+      celebrateUnlocks(context, unlocks);
     }
   }
 
@@ -446,6 +489,7 @@ class _DictationScreenState extends State<DictationScreen> {
           _index = 0;
           _score = 0;
           _maxScore = 0;
+          _allPerfect = true;
           _controller.clear();
           _results = null;
         }),

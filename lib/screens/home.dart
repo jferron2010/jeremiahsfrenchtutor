@@ -5,17 +5,57 @@ import 'package:flutter/material.dart';
 
 import '../models.dart';
 import '../services.dart';
+import '../sprites/sprite_data.dart';
+import '../sprites/sprite_service.dart';
+import '../sprites/sprite_widgets.dart';
+import 'collection.dart';
 import 'practice.dart';
 import 'writing_reading.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   final ProgressService progress;
   final TtsService tts;
+  final SpriteService sprites;
 
-  const HomeScreen({super.key, required this.progress, required this.tts});
+  const HomeScreen({
+    super.key,
+    required this.progress,
+    required this.tts,
+    required this.sprites,
+  });
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // One time summary for sprites granted retroactively from
+    // progress made before v1.1.0.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final pending = widget.sprites.retroPendingSprites;
+      if (pending.isEmpty || !mounted) return;
+      final navigator = Navigator.of(context);
+      await showRetroSummaryDialog(
+        context,
+        pending,
+        onSeeCollection: () => navigator.push(
+          MaterialPageRoute(
+            builder: (_) => CollectionScreen(sprites: widget.sprites),
+          ),
+        ),
+      );
+      await widget.sprites.markRetroShown();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final progress = widget.progress;
+    final sprites = widget.sprites;
+    final tts = widget.tts;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Tuteur de français'),
@@ -34,7 +74,7 @@ class HomeScreen extends StatelessWidget {
         ],
       ),
       body: ListenableBuilder(
-        listenable: progress,
+        listenable: Listenable.merge([progress, sprites]),
         builder: (context, _) {
           final profileNow = progress.profile;
           return ListView(
@@ -52,13 +92,25 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(height: 16),
               _ProgressCard(progress: progress),
               const SizedBox(height: 16),
+              _SpritesTile(
+                sprites: sprites,
+                onTap: () => _open(
+                  context,
+                  CollectionScreen(sprites: sprites),
+                ),
+              ),
+              const SizedBox(height: 16),
               _SkillTile(
                 icon: Icons.format_list_numbered,
                 title: 'Construire des phrases',
                 subtitle: 'Remets les mots dans le bon ordre.',
                 onTap: () => _open(
                   context,
-                  SentenceScreen(profile: profileNow, progress: progress),
+                  SentenceScreen(
+                    profile: profileNow,
+                    progress: progress,
+                    sprites: sprites,
+                  ),
                 ),
               ),
               _SkillTile(
@@ -67,7 +119,11 @@ class HomeScreen extends StatelessWidget {
                 subtitle: 'Choisis la bonne forme du verbe.',
                 onTap: () => _open(
                   context,
-                  VerbScreen(profile: profileNow, progress: progress),
+                  VerbScreen(
+                    profile: profileNow,
+                    progress: progress,
+                    sprites: sprites,
+                  ),
                 ),
               ),
               _SkillTile(
@@ -76,7 +132,12 @@ class HomeScreen extends StatelessWidget {
                 subtitle: 'Écoute et écris ce que tu entends.',
                 onTap: () => _open(
                   context,
-                  DictationScreen(profile: profileNow, progress: progress, tts: tts),
+                  DictationScreen(
+                    profile: profileNow,
+                    progress: progress,
+                    tts: tts,
+                    sprites: sprites,
+                  ),
                 ),
               ),
               _SkillTile(
@@ -85,7 +146,11 @@ class HomeScreen extends StatelessWidget {
                 subtitle: 'Écris un texte et vérifie ton travail.',
                 onTap: () => _open(
                   context,
-                  WritingScreen(profile: profileNow, progress: progress),
+                  WritingScreen(
+                    profile: profileNow,
+                    progress: progress,
+                    sprites: sprites,
+                  ),
                 ),
               ),
               _SkillTile(
@@ -94,7 +159,11 @@ class HomeScreen extends StatelessWidget {
                 subtitle: 'Lis un texte et réponds aux questions.',
                 onTap: () => _open(
                   context,
-                  ReadingListScreen(profile: profileNow, progress: progress),
+                  ReadingListScreen(
+                    profile: profileNow,
+                    progress: progress,
+                    sprites: sprites,
+                  ),
                 ),
               ),
               _SkillTile(
@@ -103,7 +172,11 @@ class HomeScreen extends StatelessWidget {
                 subtitle: 'Ton vocabulaire, tes mots à revoir.',
                 onTap: () => _open(
                   context,
-                  VocabScreen(profile: profileNow, progress: progress),
+                  VocabScreen(
+                    profile: profileNow,
+                    progress: progress,
+                    sprites: sprites,
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
@@ -194,6 +267,38 @@ class _ProgressCard extends StatelessWidget {
             Text('Mots connus, $known sur $introduced découverts.'),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _SpritesTile extends StatelessWidget {
+  final SpriteService sprites;
+  final VoidCallback onTap;
+
+  const _SpritesTile({required this.sprites, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final recent = sprites.mostRecentUnlock;
+    final preview = recent ?? spriteCatalog.first;
+    return Card(
+      child: ListTile(
+        leading: SpriteView(
+          sprite: preview,
+          size: 52,
+          silhouette: recent == null,
+        ),
+        title: Text(
+          'Mes sprites : ${sprites.unlockedCount} sur ${spriteCatalog.length}',
+        ),
+        subtitle: Text(
+          recent == null
+              ? 'Gagne des sprites en pratiquant ton français !'
+              : 'Dernier sprite : ${recent.name}',
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
       ),
     );
   }

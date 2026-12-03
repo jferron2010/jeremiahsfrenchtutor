@@ -5,17 +5,20 @@ import 'package:flutter/material.dart';
 
 import 'screens/home.dart';
 import 'services.dart';
+import 'sprites/sprite_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final progress = await ProgressService.load();
-  runApp(FrenchTutorApp(progress: progress));
+  final sprites = SpriteService(progress.prefs, progress);
+  runApp(FrenchTutorApp(progress: progress, sprites: sprites));
 }
 
 class FrenchTutorApp extends StatefulWidget {
   final ProgressService progress;
+  final SpriteService? sprites;
 
-  const FrenchTutorApp({super.key, required this.progress});
+  const FrenchTutorApp({super.key, required this.progress, this.sprites});
 
   @override
   State<FrenchTutorApp> createState() => _FrenchTutorAppState();
@@ -23,11 +26,14 @@ class FrenchTutorApp extends StatefulWidget {
 
 class _FrenchTutorAppState extends State<FrenchTutorApp> {
   final TtsService _tts = TtsService();
+  late final SpriteService _sprites;
   bool _setupDone = false;
 
   @override
   void initState() {
     super.initState();
+    _sprites = widget.sprites ??
+        SpriteService(widget.progress.prefs, widget.progress);
     _setupDone = widget.progress.hasProfile;
   }
 
@@ -56,7 +62,7 @@ class _FrenchTutorAppState extends State<FrenchTutorApp> {
         );
       },
       home: _setupDone
-          ? HomeScreen(progress: widget.progress, tts: _tts)
+          ? HomeScreen(progress: widget.progress, tts: _tts, sprites: _sprites)
           : SetupScreen(
               progress: widget.progress,
               onDone: () => setState(() => _setupDone = true),

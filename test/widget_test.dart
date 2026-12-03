@@ -42,6 +42,26 @@ Future<void> _tapTile(WidgetTester tester, String title) async {
   await tester.pumpAndSettle();
 }
 
+/// Dismisses sprite unlock dialogs. The unlock animation repeats, so
+/// pumpAndSettle cannot run while a dialog is open; pump fixed frames
+/// and tap through the celebrations instead. Queued dialogs appear a
+/// frame or two after the previous one closes, so keep checking for a
+/// few quiet rounds before settling.
+Future<void> _dismissUnlocks(WidgetTester tester) async {
+  var quietRounds = 0;
+  for (var i = 0; i < 40 && quietRounds < 4; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+    final button = find.text('Super !');
+    if (button.evaluate().isEmpty) {
+      quietRounds++;
+    } else {
+      quietRounds = 0;
+      await tester.tap(button);
+    }
+  }
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('setup flow saves the profile and shows home', (tester) async {
     final progress = await _serviceWith({});
@@ -84,7 +104,7 @@ void main() {
       await tester.pump();
     }
     await tester.tap(find.text('Vérifier'));
-    await tester.pumpAndSettle();
+    await _dismissUnlocks(tester);
     expect(find.textContaining('Bravo'), findsOneWidget);
     expect(find.text('Les filles sont contentes.'), findsOneWidget);
   });
@@ -107,7 +127,7 @@ void main() {
     await _tapTile(tester, 'Conjuguer les verbes');
 
     await tester.tap(find.text('est allée'));
-    await tester.pumpAndSettle();
+    await _dismissUnlocks(tester);
     expect(find.textContaining('Bravo'), findsOneWidget);
   });
 
@@ -131,7 +151,7 @@ void main() {
     );
     await tester.pump();
     await tester.tap(find.text('Vérifier'));
-    await tester.pumpAndSettle();
+    await _dismissUnlocks(tester);
     expect(find.text('Ta phrase, mot par mot.'), findsOneWidget);
   });
 
@@ -145,7 +165,7 @@ void main() {
     );
     await tester.pump();
     await tester.tap(find.text('Vérifier mon texte'));
-    await tester.pumpAndSettle();
+    await _dismissUnlocks(tester);
     expect(find.textContaining('réussites sur'), findsOneWidget);
   });
 
@@ -168,7 +188,7 @@ void main() {
     await tester.enterText(find.byType(TextField).at(1), "Il m'écoute");
     await tester.pump();
     await tester.tap(find.text('Vérifier mes réponses'));
-    await tester.pumpAndSettle();
+    await _dismissUnlocks(tester);
     expect(find.text('Ton résultat, 5 bonnes réponses sur 5.'), findsOneWidget);
   });
 

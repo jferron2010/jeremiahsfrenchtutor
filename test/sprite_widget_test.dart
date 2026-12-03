@@ -1,0 +1,145 @@
+// Widget tests for the sprite layer: unlock dialog, home tile,
+// retroactive summary, collection states, and the detail view.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:french_writing_tutor/main.dart';
+import 'package:french_writing_tutor/services.dart';
+import 'package:french_writing_tutor/sprites/sprite_service.dart';
+import 'package:french_writing_tutor/sprites/sprite_widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Future<SpriteService> _pumpApp(
+  WidgetTester tester,
+  Map<String, Object> values,
+) async {
+  tester.view.physicalSize = const Size(800, 2400);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  SharedPreferences.setMockInitialValues(values);
+  final prefs = await SharedPreferences.getInstance();
+  final progress = ProgressService(prefs);
+  final sprites = SpriteService(prefs, progress, now: () => DateTime(2026, 12, 2));
+  await tester.pumpWidget(FrenchTutorApp(progress: progress, sprites: sprites));
+  await tester.pumpAndSettle();
+  return sprites;
+}
+
+Map<String, Object> _fresh() => {
+      'hasProfile': true,
+      'name': 'Jeremiah',
+      'grade': 7,
+      'stream': 'core',
+    };
+
+/// Pumps fixed frames until no unlock dialog remains. The unlock
+/// animation repeats, so pumpAndSettle cannot run while one is open.
+Future<void> _dismissUnlocks(WidgetTester tester) async {
+  var quietRounds = 0;
+  for (var i = 0; i < 40 && quietRounds < 4; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+    final button = find.text('Super !');
+    if (button.evaluate().isEmpty) {
+      quietRounds++;
+    } else {
+      quietRounds = 0;
+      await tester.tap(button);
+    }
+  }
+  await tester.pumpAndSettle();
+}
+
+Future<void> _tapTile(WidgetTester tester, String title) async {
+  final tile = find.widgetWithText(ListTile, title);
+  await tester.scrollUntilVisible(tile, 100);
+  await tester.tap(tile);
+  await tester.pumpAndSettle();
+}
+
+/// Pumps fixed frames until the text appears, for dialogs that open
+/// after an async save and a post frame callback.
+Future<void> _waitForText(WidgetTester tester, String text) async {
+  for (var i = 0; i < 30; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (find.text(text).evaluate().isNotEmpty) return;
+  }
+}
+
+void main() {
+  testWidgets('first correct answer shows the unlock dialog', (tester) async {
+    final sprites = await _pumpApp(tester, _fresh());
+    expect(find.text('Mes sprites : 0 sur 26'), findsOneWidget);
+
+    await _tapTile(tester, 'Conjuguer les verbes');
+    await tester.tap(find.text('est allée'));
+    await _waitForText(tester, 'Nouveau sprite !');
+
+    expect(find.text('Nouveau sprite !'), findsOneWidget);
+    expect(find.text("Loup d'ombre"), findsOneWidget);
+    expect(find.text('Commun'), findsOneWidget);
+    expect(find.byType(AnimatedSpriteView), findsOneWidget);
+
+    await _dismissUnlocks(tester);
+    expect(find.textContaining('Bravo'), findsOneWidget);
+    expect(sprites.unlockedCount, 1);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Mes sprites : 1 sur 26'), findsOneWidget);
+    expect(find.textContaining("Dernier sprite : Loup d'ombre"), findsOneWidget);
+  });
+
+  testWidgets('collection shows owned color and locked hints', (tester) async {
+    await _pumpApp(tester, {
+      ..._fresh(),
+      'correct_phrases': 12,
+      'total_phrases': 12,
+    });
+
+    // The retroactive summary appears first.
+    expect(find.text('Bonne nouvelle !'), findsOneWidget);
+    await tester.tap(find.text('Voir mes sprites'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mes sprites'), findsWidgets);
+    expect(find.textContaining('sur 26'), findsOneWidget);
+    expect(find.text("Loup d'ombre"), findsOneWidget);
+    expect(find.text('Obtiens 300 bonnes réponses'), findsOneWidget);
+    expect(find.text('Légendaire'), findsWidgets);
+  });
+
+  testWidgets('sprite detail shows accomplishment and date', (tester) async {
+    await _pumpApp(tester, {
+      ..._fresh(),
+      'correct_phrases': 1,
+      'total_phrases': 1,
+    });
+    expect(find.text('Bonne nouvelle !'), findsOneWidget);
+    await tester.tap(find.text('Super !'));
+    await tester.pumpAndSettle();
+
+    await _tapTile(tester, 'Mes sprites : 1 sur 26');
+    await tester.tap(find.text("Loup d'ombre"));
+    // The detail view animates, so pump fixed frames instead of settling.
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Comment tu l\u2019as gagné'), findsOneWidget);
+    expect(find.text('Première bonne réponse !'), findsOneWidget);
+    expect(find.text('Gagné le 2 décembre 2026.'), findsOneWidget);
+    expect(find.byType(AnimatedSpriteView), findsOneWidget);
+  });
+
+  testWidgets('locked sprite tap explains how to earn it', (tester) async {
+    await _pumpApp(tester, _fresh());
+    await _tapTile(tester, 'Mes sprites : 0 sur 26');
+    await tester.tap(find.text('Obtiens 300 bonnes réponses'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sprite secret'), findsOneWidget);
+    expect(
+      find.textContaining('Pour le gagner : Obtiens 300 bonnes réponses.'),
+      findsOneWidget,
+    );
+  });
+}

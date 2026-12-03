@@ -8,6 +8,8 @@ import '../content/writing.dart';
 import '../feedback.dart';
 import '../models.dart';
 import '../services.dart';
+import '../sprites/sprite_service.dart';
+import '../sprites/sprite_widgets.dart';
 
 List<T> _forProfile<T>(
   List<T> items,
@@ -24,8 +26,14 @@ List<T> _forProfile<T>(
 class WritingScreen extends StatefulWidget {
   final Profile profile;
   final ProgressService progress;
+  final SpriteService sprites;
 
-  const WritingScreen({super.key, required this.profile, required this.progress});
+  const WritingScreen({
+    super.key,
+    required this.profile,
+    required this.progress,
+    required this.sprites,
+  });
 
   @override
   State<WritingScreen> createState() => _WritingScreenState();
@@ -63,6 +71,17 @@ class _WritingScreenState extends State<WritingScreen> {
     final passed = items.where((i) => i.passed).length;
     setState(() => _feedback = items);
     await widget.progress.recordPoints('ecriture', passed, items.length);
+    if (!mounted) return;
+    final qualified =
+        splitSentences(_controller.text).length >= prompt.minSentences;
+    celebrateUnlocks(
+      context,
+      widget.sprites.recordParagraph(
+        promptId: prompt.id,
+        qualified: qualified,
+        text: _controller.text,
+      ),
+    );
   }
 
   void _pickPrompt(int index) {
@@ -209,8 +228,14 @@ class _WritingScreenState extends State<WritingScreen> {
 class ReadingListScreen extends StatelessWidget {
   final Profile profile;
   final ProgressService progress;
+  final SpriteService sprites;
 
-  const ReadingListScreen({super.key, required this.profile, required this.progress});
+  const ReadingListScreen({
+    super.key,
+    required this.profile,
+    required this.progress,
+    required this.sprites,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -246,6 +271,7 @@ class ReadingListScreen extends StatelessWidget {
                         builder: (_) => ReadingDetailScreen(
                           passage: passage,
                           progress: progress,
+                          sprites: sprites,
                         ),
                       ),
                     );
@@ -262,8 +288,14 @@ class ReadingListScreen extends StatelessWidget {
 class ReadingDetailScreen extends StatefulWidget {
   final ReadingPassage passage;
   final ProgressService progress;
+  final SpriteService sprites;
 
-  const ReadingDetailScreen({super.key, required this.passage, required this.progress});
+  const ReadingDetailScreen({
+    super.key,
+    required this.passage,
+    required this.progress,
+    required this.sprites,
+  });
 
   @override
   State<ReadingDetailScreen> createState() => _ReadingDetailScreenState();
@@ -291,16 +323,20 @@ class _ReadingDetailScreenState extends State<ReadingDetailScreen> {
   Future<void> _check() async {
     var points = 0;
     var max = 0;
+    final results = <bool>[];
     for (var i = 0; i < widget.passage.mcQuestions.length; i++) {
       max++;
-      if (_mcAnswers[i] == widget.passage.mcQuestions[i].answerIndex) points++;
+      final ok = _mcAnswers[i] == widget.passage.mcQuestions[i].answerIndex;
+      results.add(ok);
+      if (ok) points++;
     }
     for (var i = 0; i < widget.passage.shortQuestions.length; i++) {
       max++;
       final answer = _shortControllers[i]?.text ?? '';
-      if (checkShortAnswer(answer, widget.passage.shortQuestions[i].keywords)) {
-        points++;
-      }
+      final ok =
+          checkShortAnswer(answer, widget.passage.shortQuestions[i].keywords);
+      results.add(ok);
+      if (ok) points++;
     }
     setState(() {
       _checked = true;
@@ -308,6 +344,14 @@ class _ReadingDetailScreenState extends State<ReadingDetailScreen> {
       _maxPoints = max;
     });
     await widget.progress.recordPoints('lecture', points, max);
+    if (!mounted) return;
+    celebrateUnlocks(
+      context,
+      widget.sprites.recordReading(
+        passageId: widget.passage.id,
+        questionResults: results,
+      ),
+    );
   }
 
   @override
@@ -470,8 +514,14 @@ class _ReadingDetailScreenState extends State<ReadingDetailScreen> {
 class VocabScreen extends StatefulWidget {
   final Profile profile;
   final ProgressService progress;
+  final SpriteService sprites;
 
-  const VocabScreen({super.key, required this.profile, required this.progress});
+  const VocabScreen({
+    super.key,
+    required this.profile,
+    required this.progress,
+    required this.sprites,
+  });
 
   @override
   State<VocabScreen> createState() => _VocabScreenState();
@@ -594,6 +644,14 @@ class _VocabScreenState extends State<VocabScreen> {
                                       FilledButton.tonal(
                                         onPressed: () async {
                                           await widget.progress.toggleKnown(word.id);
+                                          if (!context.mounted) return;
+                                          if (widget.progress.isKnown(word.id)) {
+                                            celebrateUnlocks(
+                                              context,
+                                              widget.sprites
+                                                  .recordWordKnown(word.id),
+                                            );
+                                          }
                                         },
                                         child: Text(
                                           known ? 'À revoir encore' : 'Je connais ce mot',
@@ -697,10 +755,13 @@ class _VocabScreenState extends State<VocabScreen> {
               FilledButton(
                 onPressed: () async {
                   await widget.progress.markKnown(word.id);
+                  if (!mounted) return;
+                  final unlocks = widget.sprites.recordWordKnown(word.id);
                   setState(() {
                     _reviewIndex++;
                     _showDefinition = false;
                   });
+                  celebrateUnlocks(context, unlocks);
                 },
                 child: const Text('Je le connais'),
               ),
