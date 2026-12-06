@@ -16,6 +16,7 @@ import '../content/writing.dart';
 import '../feedback.dart';
 import '../models.dart';
 import '../services.dart';
+import '../session_snapshot.dart';
 import 'sprite_data.dart';
 import 'sprite_stats.dart';
 
@@ -76,6 +77,7 @@ class SpriteService extends ChangeNotifier {
     s.practiceDays = prefs.getStringList('sprite_practiceDays')?.toSet() ?? {};
     s.setsFinished = prefs.getStringList('sprite_setsFinished')?.toSet() ?? {};
     s.perfectSets = prefs.getStringList('sprite_perfectSets')?.toSet() ?? {};
+    s.battleWins = battleWins;
     return s;
   }
 
@@ -281,21 +283,159 @@ class SpriteService extends ChangeNotifier {
     s.practiceDays.add(_todayKey);
     _saveStats(s);
     final fresh = _grantEarned(s);
+    touchLastSavedSync(prefs);
     notifyListeners();
     return fresh;
+  }
+
+  // ---- Skill points economy ----
+  //
+  // Clean answers earn points: a first try correct answer with no
+  // retry and no skill assistance on that exercise. One point at
+  // 3 clean answers in a row, a second point at 5, then the
+  // counter restarts. A wrong answer, a used retry, or a skill
+  // assisted answer breaks the streak. Shield and Mend never
+  // assist an answer, so answers after them can still be clean.
+  // The bank persists across sessions and caps at 5.
+
+  /// Skill points banked, capped at 5.
+  int get skillPoints => prefs.getInt('sprite_skillPoints') ?? 0;
+
+  /// Clean answers in a row in the current earning cycle, 0 to 4.
+  int get cleanStreak => prefs.getInt('sprite_cleanStreak') ?? 0;
+
+  static const int skillPointsCap = 5;
+
+  /// Cost of a skill kind in points. Légendaire versions cost the
+  /// same and do more.
+  static int skillCost(SpriteSkillKind kind) => switch (kind) {
+        SpriteSkillKind.hint => 1,
+        SpriteSkillKind.extraAttempt => 1,
+        SpriteSkillKind.shield => 2,
+        SpriteSkillKind.mend => 2,
+        SpriteSkillKind.walkthrough => 3,
+      };
+
+  bool canAffordSkill(SpriteSkillKind kind) =>
+      skillPoints >= skillCost(kind);
+
+  /// Spends points for a skill. Returns false and spends nothing
+  /// when the bank cannot cover the cost.
+  bool spendSkillPoints(SpriteSkillKind kind) {
+    final cost = skillCost(kind);
+    if (skillPoints < cost) return false;
+    prefs.setInt('sprite_skillPoints', skillPoints - cost);
+    touchLastSavedSync(prefs);
+    notifyListeners();
+    return true;
+  }
+
+  void _recordCleanResolution({
+    required bool correct,
+    required bool assisted,
+    required bool retried,
+    bool? cleanOverride,
+  }) {
+    final clean = cleanOverride ?? (correct && !assisted && !retried);
+    if (!clean) {
+      prefs.setInt('sprite_cleanStreak', 0);
+      return;
+    }
+    var streak = cleanStreak + 1;
+    if (streak == 3) {
+      prefs.setInt(
+        'sprite_skillPoints',
+        (skillPoints + 1).clamp(0, skillPointsCap),
+      );
+    } else if (streak >= 5) {
+      prefs.setInt(
+        'sprite_skillPoints',
+        (skillPoints + 1).clamp(0, skillPointsCap),
+      );
+      streak = 0;
+    }
+    prefs.setInt('sprite_cleanStreak', streak);
+  }
+
+  // ---- Companion ----
+
+  /// The strongest earned sprite, or null with none earned.
+  SpriteDef? get strongestEarned {
+    SpriteDef? best;
+    for (final id in unlocked.keys) {
+      final sprite = spriteById(id);
+      if (best == null || sprite.puissance > best.puissance) best = sprite;
+    }
+    return best;
+  }
+
+  /// The companion sprite: the stored choice while still earned,
+  /// otherwise the strongest earned sprite.
+  SpriteDef? get companionSprite {
+    final stored = prefs.getString('sprite_companion');
+    if (stored != null && isUnlocked(stored)) return spriteById(stored);
+    return strongestEarned;
+  }
+
+  String? get companionId => companionSprite?.id;
+
+  Future<void> setCompanion(String spriteId) async {
+    await prefs.setString('sprite_companion', spriteId);
+    await touchLastSaved(prefs);
+    notifyListeners();
+  }
+
+  /// Earned sprites ranked by Puissance, strongest first.
+  List<SpriteDef> get earnedRanked {
+    final ranked = [
+      for (final id in unlocked.keys) spriteById(id),
+    ]..sort((a, b) => b.puissance.compareTo(a.puissance));
+    return ranked;
+  }
+
+  /// The peg sprite anchoring the next boss.
+  SpriteDef get pegSprite => pegSpriteFor(earnedRanked);
+
+  /// Restarts all progress while keeping setup: profile, stream,
+  /// voice speed, and display preferences stay, everything else
+  /// returns to a fresh install state.
+  Future<void> restartProgress() async {
+    await progress.resetProgressKeepingSetup();
+    _ensureInitialized();
+    touchLastSavedSync(prefs);
+    notifyListeners();
   }
 
   void _applyAnswer(
     SpriteStats s,
     bool correct, {
     bool countTowardBattle = true,
+    String? skill,
+    bool assisted = false,
+    bool retried = false,
+    bool? cleanOverride,
   }) {
+    if (countTowardBattle && skill != null) {
+      prefs.setString('sprite_lastSkill', skill);
+    }
+    _recordCleanResolution(
+      correct: correct,
+      assisted: assisted,
+      retried: retried,
+      cleanOverride: cleanOverride,
+    );
     if (correct) {
       s.correctAnswers++;
       s.currentRun++;
       if (s.currentRun > s.bestRun) s.bestRun = s.currentRun;
       if (countTowardBattle) {
-        prefs.setInt('sprite_battleSince', battleCorrectSince + 1);
+        final since = battleCorrectSince + 1;
+        prefs.setInt('sprite_battleSince', since);
+        if (skill != null &&
+            since >= battleThreshold &&
+            prefs.getString('sprite_battleEarningSkill') == null) {
+          prefs.setString('sprite_battleEarningSkill', skill);
+        }
       }
     } else {
       s.currentRun = 0;
@@ -304,19 +444,38 @@ class SpriteService extends ChangeNotifier {
 
   // ---- Events from the practice screens ----
 
-  /// One answered question in phrases or verbes.
-  List<SpriteDef> recordAnswer(bool correct) {
+  /// One answered question in phrases or verbes, with its skill
+  /// key for earning skill capture and clean streak tracking.
+  List<SpriteDef> recordAnswer(
+    bool correct, {
+    String? skill,
+    bool assisted = false,
+    bool retried = false,
+  }) {
     final s = stats;
-    _applyAnswer(s, correct);
+    _applyAnswer(s, correct, skill: skill, assisted: assisted, retried: retried);
     return _finish(s);
   }
 
   /// One checked dictation sentence. Clean means no wrong word,
-  /// accents may be off. Perfect means every word exact.
-  List<SpriteDef> recordDictationSentence({required bool clean}) {
+  /// accents may be off. Exact means every word exactly right,
+  /// which is what a clean answer for skill points requires.
+  List<SpriteDef> recordDictationSentence({
+    required bool clean,
+    bool exact = false,
+    bool assisted = false,
+    bool retried = false,
+  }) {
     final s = stats;
     if (clean) s.dictationCleanSentences++;
-    _applyAnswer(s, clean);
+    _applyAnswer(
+      s,
+      clean,
+      skill: 'dictee',
+      assisted: assisted,
+      retried: retried,
+      cleanOverride: exact && !assisted && !retried,
+    );
     return _finish(s);
   }
 
@@ -351,8 +510,7 @@ class SpriteService extends ChangeNotifier {
         );
         s.paragraphsWritten++;
         s.paragraphPromptIds.add(promptId);
-        s.correctAnswers++;
-        prefs.setInt('sprite_battleSince', battleCorrectSince + 1);
+        _applyAnswer(s, true, skill: 'ecriture');
       }
     }
     return _finish(s);
@@ -365,7 +523,7 @@ class SpriteService extends ChangeNotifier {
   }) {
     final s = stats;
     for (final result in questionResults) {
-      _applyAnswer(s, result);
+      _applyAnswer(s, result, skill: 'lecture');
     }
     s.readingFinishedIds.add(passageId);
     if (questionResults.isNotEmpty && questionResults.every((r) => r)) {
@@ -378,6 +536,94 @@ class SpriteService extends ChangeNotifier {
   List<SpriteDef> recordWordKnown(String wordId) {
     final s = stats;
     s.everKnownWords.add(wordId);
+    return _finish(s);
+  }
+
+  /// One answered reading question, recorded immediately during a
+  /// ten question reading session.
+  List<SpriteDef> recordReadingAnswer(
+    bool correct, {
+    bool assisted = false,
+    bool retried = false,
+  }) {
+    final s = stats;
+    _applyAnswer(s, correct, skill: 'lecture', assisted: assisted, retried: retried);
+    return _finish(s);
+  }
+
+  /// Marks a reading passage finished at session end. Only a
+  /// passage whose full question set was included counts as
+  /// finished, and only a full set with every answer right counts
+  /// as perfect.
+  List<SpriteDef> recordReadingPassageOutcome({
+    required String passageId,
+    required bool fullSetIncluded,
+    required bool allCorrect,
+  }) {
+    final s = stats;
+    if (fullSetIncluded) {
+      s.readingFinishedIds.add(passageId);
+      if (allCorrect) s.readingPerfectCount++;
+    }
+    return _finish(s);
+  }
+
+  /// One short writing round in a ten round session. A fully
+  /// passed round counts as a correct answer for battle capture
+  /// and milestones. A qualified round, target passed with at
+  /// least two sentences and changed text, also counts toward
+  /// paragraph accomplishments without adding battle credit twice.
+  List<SpriteDef> recordWritingRound({
+    required String promptId,
+    required bool fullyPassed,
+    required bool targetPassed,
+    required int sentenceCount,
+    required String text,
+    bool assisted = false,
+    bool retried = false,
+  }) {
+    final s = stats;
+    if (targetPassed && sentenceCount >= 2) {
+      final hash = _textHash(normalizeFrench(text));
+      final hashes = _paragraphHashes;
+      if (hashes[promptId] != hash) {
+        hashes[promptId] = hash;
+        prefs.setStringList(
+          'sprite_paragraphHashes',
+          [for (final e in hashes.entries) '${e.key}=${e.value}'],
+        );
+        s.paragraphsWritten++;
+        s.paragraphPromptIds.add(promptId);
+      }
+    }
+    _applyAnswer(
+      s,
+      fullyPassed,
+      skill: 'ecriture',
+      assisted: assisted,
+      retried: retried,
+    );
+    return _finish(s);
+  }
+
+  /// One vocabulary quiz answer. A correct pick marks the word
+  /// known and counts toward the battle trigger with skill
+  /// vocabulaire. A wrong pick counts as an incorrect answer.
+  List<SpriteDef> recordVocabQuizAnswer(
+    String wordId,
+    bool correct, {
+    bool assisted = false,
+    bool retried = false,
+  }) {
+    final s = stats;
+    if (correct) s.everKnownWords.add(wordId);
+    _applyAnswer(
+      s,
+      correct,
+      skill: 'vocabulaire',
+      assisted: assisted,
+      retried: retried,
+    );
     return _finish(s);
   }
 
@@ -412,8 +658,21 @@ class SpriteService extends ChangeNotifier {
     return needed > 0 ? needed : 0;
   }
 
-  /// The boss waiting next.
-  BossDef get nextBoss => bossForWins(battleWins);
+  /// The boss waiting next, anchored on the collection peg.
+  BossDef get nextBoss => bossForWins(pegSprite, battleWins);
+
+  /// The last practice skill answered, for migration fallback.
+  String? get lastSkillKey => prefs.getString('sprite_lastSkill');
+
+  /// The skill whose practice earned the waiting battle: the
+  /// stored earning skill when set, otherwise the last practice
+  /// skill while a battle is available, otherwise null.
+  String? get battleEarningSkillKey {
+    final stored = prefs.getString('sprite_battleEarningSkill');
+    if (stored != null) return stored;
+    if (battleAvailable) return lastSkillKey;
+    return null;
+  }
 
   /// The sprite a battle defaults to: the last chosen one when
   /// still earned, otherwise the strongest earned sprite.
@@ -437,21 +696,46 @@ class SpriteService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// One answered battle question. Counts toward runs and the
-  /// total correct milestones like normal practice, but not
-  /// toward the next battle trigger.
-  List<SpriteDef> recordBattleAnswer(bool correct) {
+  /// One answered battle question. Counts toward runs, skill
+  /// points, and the total correct milestones like normal
+  /// practice, but never toward the next battle trigger and never
+  /// toward earning skill capture.
+  List<SpriteDef> recordBattleAnswer(
+    bool correct, {
+    bool assisted = false,
+    bool retried = false,
+    bool? cleanOverride,
+  }) {
     final s = stats;
-    _applyAnswer(s, correct, countTowardBattle: false);
+    _applyAnswer(
+      s,
+      correct,
+      countTowardBattle: false,
+      assisted: assisted,
+      retried: retried,
+      cleanOverride: cleanOverride,
+    );
     return _finish(s);
   }
 
   /// One checked battle dictation sentence. Clean means no wrong
   /// word, accents may be off.
-  List<SpriteDef> recordBattleDictation({required bool clean}) {
+  List<SpriteDef> recordBattleDictation({
+    required bool clean,
+    bool exact = false,
+    bool assisted = false,
+    bool retried = false,
+  }) {
     final s = stats;
     if (clean) s.dictationCleanSentences++;
-    _applyAnswer(s, clean, countTowardBattle: false);
+    _applyAnswer(
+      s,
+      clean,
+      countTowardBattle: false,
+      assisted: assisted,
+      retried: retried,
+      cleanOverride: exact && !assisted && !retried,
+    );
     return _finish(s);
   }
 
@@ -462,9 +746,11 @@ class SpriteService extends ChangeNotifier {
   List<SpriteDef> recordBattleWin() {
     final s = stats;
     s.correctAnswers += 5;
-    prefs.setInt('sprite_battleWins', battleWins + 1);
+    s.battleWins = battleWins + 1;
+    prefs.setInt('sprite_battleWins', s.battleWins);
     prefs.setInt('sprite_battleSince', 0);
     prefs.setInt('sprite_battleThreshold', 10);
+    prefs.remove('sprite_battleEarningSkill');
     return _finish(s);
   }
 
@@ -474,6 +760,7 @@ class SpriteService extends ChangeNotifier {
   void recordBattleLoss() {
     prefs.setInt('sprite_battleSince', 0);
     prefs.setInt('sprite_battleThreshold', 5);
+    touchLastSavedSync(prefs);
     notifyListeners();
   }
 

@@ -38,13 +38,13 @@ Map<String, Object> _freshProfile() => {
 
 void main() {
   group('catalog', () {
-    test('has 26 sprites with the designed rarity spread', () {
-      expect(spriteCatalog.length, 26);
+    test('has 38 sprites with the designed rarity spread', () {
+      expect(spriteCatalog.length, 38);
       int count(Rarity r) => spriteCatalog.where((s) => s.rarity == r).length;
-      expect(count(Rarity.commun), 8);
-      expect(count(Rarity.rare), 8);
-      expect(count(Rarity.epique), 6);
-      expect(count(Rarity.legendaire), 4);
+      expect(count(Rarity.commun), 9);
+      expect(count(Rarity.rare), 11);
+      expect(count(Rarity.epique), 9);
+      expect(count(Rarity.legendaire), 9);
     });
 
     test('every grid is 16 by 16 with valid palette characters', () {
@@ -127,6 +127,71 @@ void main() {
       expect(Rarity.epique.labelEn, 'Epic');
       expect(Rarity.legendaire.labelEn, 'Legendary');
     });
+
+    test('skill kinds follow the rarity mapping', () {
+      for (final sprite in spriteCatalog) {
+        expect(sprite.skillNameFr, isNotEmpty, reason: sprite.id);
+        expect(sprite.skillDescriptionFr, isNotEmpty, reason: sprite.id);
+        expect(sprite.skillNameEn, isNotEmpty, reason: sprite.id);
+        expect(sprite.skillDescriptionEn, isNotEmpty, reason: sprite.id);
+        switch (sprite.rarity) {
+          case Rarity.commun:
+            expect(
+              sprite.skillKind,
+              anyOf(SpriteSkillKind.extraAttempt, SpriteSkillKind.hint),
+              reason: sprite.id,
+            );
+            expect(sprite.skillComboExtra, isFalse, reason: sprite.id);
+          case Rarity.rare:
+            expect(
+              sprite.skillKind,
+              anyOf(SpriteSkillKind.hint, SpriteSkillKind.shield),
+              reason: sprite.id,
+            );
+            expect(sprite.skillComboExtra, isFalse, reason: sprite.id);
+          case Rarity.epique:
+            expect(
+              sprite.skillKind,
+              anyOf(SpriteSkillKind.walkthrough, SpriteSkillKind.mend),
+              reason: sprite.id,
+            );
+            expect(sprite.skillComboExtra, isFalse, reason: sprite.id);
+          case Rarity.legendaire:
+            expect(sprite.skillUses, 2, reason: sprite.id);
+            if (sprite.skillKind == SpriteSkillKind.walkthrough) {
+              expect(sprite.skillComboExtra, isTrue, reason: sprite.id);
+            }
+        }
+        expect(
+          sprite.skillPracticeUsable,
+          sprite.skillKind == SpriteSkillKind.extraAttempt ||
+              sprite.skillKind == SpriteSkillKind.hint ||
+              sprite.skillKind == SpriteSkillKind.walkthrough,
+          reason: sprite.id,
+        );
+      }
+    });
+
+    test('new sprites carry the new accomplishments', () {
+      final expected = {
+        'chat_toits': 'boss_win_1',
+        'sanglier_cendre': 'correct_400',
+        'libellule_nuit': 'boss_tier_3',
+        'hibou_archives': 'perfect_3_skills',
+        'tigre_foudre': 'correct_500',
+        'golem_racine': 'boss_tier_5',
+        'vipere_lune': 'correct_750',
+        'licorne_brume': 'days_14',
+        'dragon_cristal': 'correct_1000',
+        'reine_tempetes': 'boss_tier_8',
+        'sphinx_etoiles': 'perfect_6_skills',
+        'griffon_glace': 'days_30',
+      };
+      for (final entry in expected.entries) {
+        expect(spriteById(entry.key).accomplishmentId, entry.value);
+        expect(accomplishmentForSprite(entry.key).id, entry.value);
+      }
+    });
   });
 
   group('evaluation', () {
@@ -184,6 +249,45 @@ void main() {
       );
       stats.readingFinishedIds.add('r2');
       expect(evaluateAccomplishments(stats, _content), contains('complete_level'));
+    });
+
+    test('new milestones, boss tiers, perfect skills, and days grant', () {
+      final stats = SpriteStats();
+      stats.correctAnswers = 400;
+      expect(evaluateAccomplishments(stats, _content), contains('correct_400'));
+      expect(evaluateAccomplishments(stats, _content), isNot(contains('correct_500')));
+      stats.correctAnswers = 1000;
+      expect(
+        evaluateAccomplishments(stats, _content),
+        containsAll(['correct_400', 'correct_500', 'correct_750', 'correct_1000']),
+      );
+
+      stats.battleWins = 1;
+      expect(evaluateAccomplishments(stats, _content), contains('boss_win_1'));
+      expect(evaluateAccomplishments(stats, _content), isNot(contains('boss_tier_3')));
+      stats.battleWins = 8;
+      expect(
+        evaluateAccomplishments(stats, _content),
+        containsAll(['boss_win_1', 'boss_tier_3', 'boss_tier_5', 'boss_tier_8']),
+      );
+
+      stats.perfectSets = {'phrases', 'verbes'};
+      expect(evaluateAccomplishments(stats, _content), isNot(contains('perfect_3_skills')));
+      stats.perfectSets.add('dictee');
+      expect(evaluateAccomplishments(stats, _content), contains('perfect_3_skills'));
+      expect(evaluateAccomplishments(stats, _content), isNot(contains('perfect_6_skills')));
+      stats.perfectSets.addAll({'lecture', 'ecriture', 'vocabulaire'});
+      expect(evaluateAccomplishments(stats, _content), contains('perfect_6_skills'));
+
+      stats.practiceDays = {
+        for (var i = 1; i <= 14; i++) '2026-12-${i.toString().padLeft(2, '0')}',
+      };
+      expect(evaluateAccomplishments(stats, _content), contains('days_14'));
+      expect(evaluateAccomplishments(stats, _content), isNot(contains('days_30')));
+      stats.practiceDays.addAll({
+        for (var i = 15; i <= 30; i++) '2026-12-${i.toString().padLeft(2, '0')}',
+      });
+      expect(evaluateAccomplishments(stats, _content), contains('days_30'));
     });
   });
 
@@ -379,6 +483,29 @@ void main() {
       });
       expect(sprites.isUnlocked('crapaud_marais'), isTrue);
       expect(sprites.stats.everKnownWords.length, 3);
+    });
+
+    test('a v1.2.0 save keeps old sprites and locks the new roster', () async {
+      final sprites = await _service({
+        ..._freshProfile(),
+        'sprite_initialized': true,
+        'sprite_unlocked': ['loup_ombre|2026-12-01', 'dragon_vide|2026-12-01'],
+        'sprite_correctAnswers': 300,
+        'sprite_battleSince': 10,
+        'sprite_battleWins': 2,
+      });
+      expect(sprites.unlockedCount, 2);
+      expect(sprites.isUnlocked('loup_ombre'), isTrue);
+      expect(sprites.isUnlocked('dragon_vide'), isTrue);
+      expect(sprites.isUnlocked('chat_toits'), isFalse);
+      expect(sprites.isUnlocked('dragon_cristal'), isFalse);
+      expect(sprites.battleAvailable, isTrue);
+      expect(sprites.battleWins, 2);
+      expect(sprites.nextBoss.tier, 3);
+      final granted = sprites.recordBattleWin();
+      expect(sprites.isUnlocked('chat_toits'), isTrue);
+      expect(sprites.isUnlocked('libellule_nuit'), isTrue);
+      expect(granted.map((s) => s.id), containsAll(['chat_toits', 'libellule_nuit']));
     });
   });
 

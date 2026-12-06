@@ -1,4 +1,7 @@
 // Practice screens: sentence building, verb conjugation, dictation.
+// Every session is a run of 10 exercises ending with a summary.
+// The companion sprite helps with points based skills, and the
+// session auto saves at each exercise boundary for resume.
 
 import 'dart:math';
 
@@ -10,10 +13,16 @@ import '../content/sentences.dart';
 import '../content/verbs.dart';
 import '../feedback.dart';
 import '../models.dart';
+import '../practice_run.dart';
 import '../services.dart';
+import '../session_snapshot.dart';
+import '../skill_help.dart';
+import '../sprites/sprite_data.dart';
 import '../sprites/sprite_service.dart';
 import '../sprites/sprite_widgets.dart';
-import 'battle.dart';
+import '../theme.dart';
+import 'companion_bar.dart';
+import 'session_finish.dart';
 
 List<T> _forProfile<T>(
   List<T> items,
@@ -27,11 +36,29 @@ List<T> _forProfile<T>(
       .toList();
 }
 
+List<T>? _rebuildRun<T>(
+  List<T> pool,
+  List<String> ids,
+  String Function(T) idOf,
+) {
+  if (ids.length != 10) return null;
+  final byId = {for (final item in pool) idOf(item): item};
+  final run = <T>[];
+  for (final id in ids) {
+    final item = byId[id];
+    if (item == null) return null;
+    run.add(item);
+  }
+  return run;
+}
+
 class SentenceScreen extends StatefulWidget {
   final Profile profile;
   final ProgressService progress;
   final SpriteService sprites;
   final TtsService tts;
+  final Random? runRandom;
+  final SessionSnapshot? resumeSnapshot;
 
   const SentenceScreen({
     super.key,
@@ -39,6 +66,8 @@ class SentenceScreen extends StatefulWidget {
     required this.progress,
     required this.sprites,
     required this.tts,
+    this.runRandom,
+    this.resumeSnapshot,
   });
 
   @override
@@ -46,26 +75,65 @@ class SentenceScreen extends StatefulWidget {
 }
 
 class _SentenceScreenState extends State<SentenceScreen> {
-  late final List<SentenceItem> _items;
+  late List<SentenceItem> _items;
   int _index = 0;
   late List<String> _remaining;
   final List<String> _answer = [];
   bool _checked = false;
   bool _wasCorrect = false;
   int _score = 0;
-  bool _battleOffered = false;
+  bool _assisted = false;
+  bool _retried = false;
+  bool _touched = false;
+  bool _retryPending = false;
+  bool _recorded = false;
+  int _extraCharges = 0;
+  bool _hintUsed = false;
+  bool _givenFirstWord = false;
+  String? _hintText;
+  String? _reactionLine;
+  SpriteAnimState _reactionState = SpriteAnimState.idle;
+
+  SnapshotStore get _snapshots => SnapshotStore(widget.progress.prefs);
+  SpriteDef? get _companion => widget.sprites.companionSprite;
+  bool get _legendaire => _companion?.rarity == Rarity.legendaire;
 
   @override
   void initState() {
     super.initState();
-    _items = _forProfile(
+    final pool = _forProfile(
       sentenceItems,
       widget.profile.grade,
       widget.profile.stream,
       (i) => i.grade,
       (i) => i.stream,
     );
+    final snapshot = widget.resumeSnapshot;
+    final restored = snapshot == null
+        ? null
+        : _rebuildRun(pool, snapshot.itemIds, (i) => i.id);
+    if (snapshot != null && restored != null && snapshot.skill == 'phrases') {
+      _items = restored;
+      _index = snapshot.index;
+      _score = snapshot.score;
+    } else {
+      if (snapshot != null) _snapshots.clearSession();
+      _items = buildRun(pool, random: widget.runRandom);
+    }
     _shuffleCurrent();
+    _saveSnapshot();
+  }
+
+  Future<void> _saveSnapshot() async {
+    if (_index >= 10) return;
+    await _snapshots.saveSession(
+      SessionSnapshot(
+        skill: 'phrases',
+        itemIds: [for (final i in _items) i.id],
+        index: _index,
+        score: _score,
+      ),
+    );
   }
 
   void _shuffleCurrent() {
@@ -75,6 +143,24 @@ class _SentenceScreenState extends State<SentenceScreen> {
     _answer.clear();
     _checked = false;
     _wasCorrect = false;
+    _assisted = false;
+    _retried = false;
+    _touched = false;
+    _retryPending = false;
+    _recorded = false;
+    _extraCharges = 0;
+    _hintUsed = false;
+    _givenFirstWord = false;
+    _hintText = null;
+    _reactionLine = null;
+    _reactionState = SpriteAnimState.idle;
+    if (_givenFirstWord) _placeFirstWord();
+  }
+
+  void _placeFirstWord() {
+    final first = firstWordOf(_items[_index].correct);
+    final index = _remaining.indexOf(first);
+    if (index >= 0) _answer.insert(0, _remaining.removeAt(index));
   }
 
   String get _joinedAnswer => _answer.join(' ');
@@ -84,82 +170,215 @@ class _SentenceScreenState extends State<SentenceScreen> {
     return normalizeFrench(_joinedAnswer) == normalizeFrench(expected);
   }
 
+  bool get _canSwap =>
+      (_checked && !_retryPending) ||
+      (_index == 0 && !_checked && !_touched && !_assisted && _extraCharges == 0);
+
+  bool get _skillEnabled {
+    final companion = _companion;
+    if (companion == null || !companion.skillPracticeUsable) return false;
+    if (!widget.sprites.canAffordSkill(companion.skillKind)) return false;
+    if (_checked) return false;
+    if (companion.skillKind == SpriteSkillKind.extraAttempt) {
+      return _extraCharges == 0;
+    }
+    return !_hintUsed;
+  }
+
+  Future<void> _swapCompanion() async {
+    final chosen = await showSpritePicker(
+      context,
+      sprites: widget.sprites,
+      currentId: _companion?.id,
+    );
+    if (chosen != null) {
+      await widget.sprites.setCompanion(chosen);
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _useSkill() async {
+    final companion = _companion;
+    if (companion == null || !_skillEnabled) return;
+    if (!widget.sprites.spendSkillPoints(companion.skillKind)) return;
+    switch (companion.skillKind) {
+      case SpriteSkillKind.extraAttempt:
+        setState(() {
+          _assisted = true;
+          _extraCharges = _legendaire ? 2 : 1;
+        });
+      case SpriteSkillKind.hint:
+        setState(() {
+          _assisted = true;
+          _hintUsed = true;
+          _givenFirstWord = true;
+          _placeFirstWord();
+          if (_legendaire) {
+            final words = _items[_index].correct
+                .replaceAll(RegExp(r'[.!?]$'), '')
+                .split(' ');
+            if (words.length > 1) _hintText = 'Deuxième mot : ${words[1]}';
+          }
+        });
+      case SpriteSkillKind.walkthrough:
+        setState(() {
+          _assisted = true;
+          _hintUsed = true;
+          if (companion.skillComboExtra) _extraCharges = 1;
+        });
+        await showWalkthroughDialog(
+          context,
+          phrasesWalkthrough(_items[_index]),
+        );
+      case SpriteSkillKind.shield:
+      case SpriteSkillKind.mend:
+        break;
+    }
+  }
+
+  Future<void> _recordCurrent() async {
+    if (_recorded) return;
+    _recorded = true;
+    final correct = _wasCorrect;
+    if (correct) _score++;
+    await widget.progress.recordAttempt('phrases', correct);
+    if (!mounted) return;
+    celebrateUnlocks(
+      context,
+      widget.sprites.recordAnswer(
+        correct,
+        skill: 'phrases',
+        assisted: _assisted,
+        retried: _retried,
+      ),
+    );
+  }
+
   Future<void> _check() async {
     final correct = _isCorrect;
+    final retryOffered = !correct && _extraCharges > 0;
     setState(() {
       _checked = true;
       _wasCorrect = correct;
-      if (correct) _score++;
+      _reactionLine = correct ? companionCheerCorrect : companionCheerWrong;
+      _reactionState =
+          correct ? SpriteAnimState.victory : SpriteAnimState.idle;
+      if (retryOffered) {
+        _extraCharges--;
+        _retryPending = true;
+      }
     });
-    await widget.progress.recordAttempt('phrases', correct);
-    if (!mounted) return;
-    celebrateUnlocks(context, widget.sprites.recordAnswer(correct));
+    if (!retryOffered) await _recordCurrent();
+  }
+
+  void _retry() {
+    setState(() {
+      _retried = true;
+      _retryPending = false;
+      _checked = false;
+      _wasCorrect = false;
+      _reactionLine = null;
+      _reactionState = SpriteAnimState.idle;
+      final given = _givenFirstWord;
+      final words = List<String>.from(_items[_index].words);
+      words.shuffle(Random(_index * 97 + 13));
+      _remaining = words;
+      _answer.clear();
+      _givenFirstWord = given;
+      if (given) _placeFirstWord();
+    });
   }
 
   Future<void> _next() async {
-    await _maybeOfferBattle();
+    if (_retryPending) {
+      setState(() => _retryPending = false);
+      await _recordCurrent();
+    }
     if (!mounted) return;
-    if (_index + 1 < _items.length) {
+    if (_index + 1 < 10) {
       setState(() {
         _index++;
         _shuffleCurrent();
       });
+      await _saveSnapshot();
     } else {
       final unlocks = widget.sprites.recordSetFinished(
         'phrases',
-        perfect: _score == _items.length,
+        perfect: _score == 10,
       );
-      setState(() => _index = _items.length);
-      celebrateUnlocks(context, unlocks);
+      await _snapshots.clearSession();
+      setState(() => _index = 10);
+      if (mounted) celebrateUnlocks(context, unlocks);
     }
   }
 
-  /// À une frontière de question, offre un combat de boss prêt,
-  /// une fois par session de pratique. Refuser laisse le combat
-  /// en attente dans la collection.
-  Future<void> _maybeOfferBattle() async {
-    if (_battleOffered) return;
-    final offered = await offerBattleIfReady(
-      context,
-      progress: widget.progress,
-      sprites: widget.sprites,
-      tts: widget.tts,
+  void _restart() {
+    final pool = _forProfile(
+      sentenceItems,
+      widget.profile.grade,
+      widget.profile.stream,
+      (i) => i.grade,
+      (i) => i.stream,
     );
-    if (offered) _battleOffered = true;
+    setState(() {
+      _items = buildRun(pool, random: widget.runRandom);
+      _index = 0;
+      _score = 0;
+      _shuffleCurrent();
+    });
+    _saveSnapshot();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_index >= _items.length) {
-      return _FinishScreen(
+    if (_index >= 10) {
+      return SessionFinishScreen(
         title: 'Construire des phrases',
-        score: _score,
-        total: _items.length,
-        onRestart: () => setState(() {
-          _index = 0;
-          _score = 0;
-          _shuffleCurrent();
-        }),
+        scoreText: '$_score bonnes réponses sur 10.',
+        sprites: widget.sprites,
+        progress: widget.progress,
+        tts: widget.tts,
+        onRestart: _restart,
       );
     }
     final item = _items[_index];
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Phrases, ${_index + 1} sur ${_items.length}'),
-      ),
+      appBar: AppBar(title: Text('Phrases, ${_index + 1} sur 10')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          CompanionBar(
+            sprites: widget.sprites,
+            canSwap: _canSwap,
+            skillEnabled: _skillEnabled,
+            skillArmed: _extraCharges > 0,
+            onSkillTap: _useSkill,
+            onSwapTap: _swapCompanion,
+            reactionLine: _reactionLine,
+            reactionState: _reactionState,
+          ),
+          const SizedBox(height: 12),
+          SessionProgress(index: _index, checked: _checked),
+          const SizedBox(height: 16),
           const Text(
             'Touche les mots dans le bon ordre pour faire une phrase correcte.',
             style: TextStyle(fontSize: 16),
           ),
+          if (_hintText != null) ...[
+            const SizedBox(height: 12),
+            GameCard(
+              accent: GamePalette.gold,
+              padding: const EdgeInsets.all(12),
+              child: Text(_hintText!),
+            ),
+          ],
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              border: Border.all(color: Colors.grey),
-              borderRadius: BorderRadius.circular(8),
+              color: GamePalette.panelDeep,
+              border: Border.all(color: GamePalette.border),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Wrap(
               spacing: 8,
@@ -168,10 +387,11 @@ class _SentenceScreenState extends State<SentenceScreen> {
                 for (var i = 0; i < _answer.length; i++)
                   ActionChip(
                     label: Text(_answer[i]),
-                    onPressed: _checked
+                    onPressed: _checked || (_givenFirstWord && i == 0)
                         ? null
                         : () {
                             setState(() {
+                              _touched = true;
                               _remaining.add(_answer.removeAt(i));
                             });
                           },
@@ -193,6 +413,7 @@ class _SentenceScreenState extends State<SentenceScreen> {
                       ? null
                       : () {
                           setState(() {
+                            _touched = true;
                             _remaining.remove(word);
                             _answer.add(word);
                           });
@@ -207,12 +428,9 @@ class _SentenceScreenState extends State<SentenceScreen> {
               child: const Text('Vérifier'),
             ),
           if (_checked) ...[
-            Container(
+            GameCard(
+              accent: _wasCorrect ? GamePalette.green : GamePalette.red,
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: _wasCorrect ? Colors.green.shade100 : Colors.red.shade100,
-                borderRadius: BorderRadius.circular(8),
-              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -233,9 +451,21 @@ class _SentenceScreenState extends State<SentenceScreen> {
               ),
             ),
             const SizedBox(height: 16),
+            if (_retryPending) ...[
+              const Text(
+                'Deuxième chance ! Essaie encore.',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              FilledButton(
+                onPressed: _retry,
+                child: const Text('Essayer encore'),
+              ),
+              const SizedBox(height: 8),
+            ],
             FilledButton(
               onPressed: _next,
-              child: Text(_index + 1 < _items.length ? 'Phrase suivante' : 'Voir mon score'),
+              child: Text(_index + 1 < 10 ? 'Phrase suivante' : 'Voir mon score'),
             ),
           ],
         ],
@@ -249,6 +479,8 @@ class VerbScreen extends StatefulWidget {
   final ProgressService progress;
   final SpriteService sprites;
   final TtsService tts;
+  final Random? runRandom;
+  final SessionSnapshot? resumeSnapshot;
 
   const VerbScreen({
     super.key,
@@ -256,6 +488,8 @@ class VerbScreen extends StatefulWidget {
     required this.progress,
     required this.sprites,
     required this.tts,
+    this.runRandom,
+    this.resumeSnapshot,
   });
 
   @override
@@ -263,93 +497,257 @@ class VerbScreen extends StatefulWidget {
 }
 
 class _VerbScreenState extends State<VerbScreen> {
-  late final List<VerbItem> _items;
+  late List<VerbItem> _items;
   int _index = 0;
   String? _selected;
   bool _checked = false;
   int _score = 0;
-  bool _battleOffered = false;
+  bool _assisted = false;
+  bool _retried = false;
+  bool _retryPending = false;
+  bool _recorded = false;
+  int _extraCharges = 0;
+  bool _hintUsed = false;
+  final Set<String> _hiddenOptions = {};
+  String? _reactionLine;
+  SpriteAnimState _reactionState = SpriteAnimState.idle;
+
+  SnapshotStore get _snapshots => SnapshotStore(widget.progress.prefs);
+  SpriteDef? get _companion => widget.sprites.companionSprite;
+  bool get _legendaire => _companion?.rarity == Rarity.legendaire;
 
   @override
   void initState() {
     super.initState();
-    _items = _forProfile(
+    final pool = _forProfile(
       verbItems,
       widget.profile.grade,
       widget.profile.stream,
       (i) => i.grade,
       (i) => i.stream,
     );
+    final snapshot = widget.resumeSnapshot;
+    final restored = snapshot == null
+        ? null
+        : _rebuildRun(pool, snapshot.itemIds, (i) => i.id);
+    if (snapshot != null && restored != null && snapshot.skill == 'verbes') {
+      _items = restored;
+      _index = snapshot.index;
+      _score = snapshot.score;
+    } else {
+      if (snapshot != null) _snapshots.clearSession();
+      _items = buildRun(pool, random: widget.runRandom);
+    }
+    _saveSnapshot();
+  }
+
+  Future<void> _saveSnapshot() async {
+    if (_index >= 10) return;
+    await _snapshots.saveSession(
+      SessionSnapshot(
+        skill: 'verbes',
+        itemIds: [for (final i in _items) i.id],
+        index: _index,
+        score: _score,
+      ),
+    );
+  }
+
+  void _resetExercise() {
+    _selected = null;
+    _checked = false;
+    _assisted = false;
+    _retried = false;
+    _retryPending = false;
+    _recorded = false;
+    _extraCharges = 0;
+    _hintUsed = false;
+    _hiddenOptions.clear();
+    _reactionLine = null;
+    _reactionState = SpriteAnimState.idle;
+  }
+
+  bool get _canSwap =>
+      (_checked && !_retryPending) ||
+      (_index == 0 && !_checked && !_assisted && _extraCharges == 0);
+
+  bool get _skillEnabled {
+    final companion = _companion;
+    if (companion == null || !companion.skillPracticeUsable) return false;
+    if (!widget.sprites.canAffordSkill(companion.skillKind)) return false;
+    if (_checked) return false;
+    if (companion.skillKind == SpriteSkillKind.extraAttempt) {
+      return _extraCharges == 0;
+    }
+    return !_hintUsed;
+  }
+
+  Future<void> _swapCompanion() async {
+    final chosen = await showSpritePicker(
+      context,
+      sprites: widget.sprites,
+      currentId: _companion?.id,
+    );
+    if (chosen != null) {
+      await widget.sprites.setCompanion(chosen);
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _useSkill() async {
+    final companion = _companion;
+    if (companion == null || !_skillEnabled) return;
+    if (!widget.sprites.spendSkillPoints(companion.skillKind)) return;
+    switch (companion.skillKind) {
+      case SpriteSkillKind.extraAttempt:
+        setState(() {
+          _assisted = true;
+          _extraCharges = _legendaire ? 2 : 1;
+        });
+      case SpriteSkillKind.hint:
+        setState(() {
+          _assisted = true;
+          _hintUsed = true;
+          final wrong = [
+            for (final o in _items[_index].options)
+              if (o != _items[_index].answer) o,
+          ];
+          _hiddenOptions.addAll(wrong.take(_legendaire ? 2 : 1));
+        });
+      case SpriteSkillKind.walkthrough:
+        setState(() {
+          _assisted = true;
+          _hintUsed = true;
+          if (companion.skillComboExtra) _extraCharges = 1;
+        });
+        await showWalkthroughDialog(
+          context,
+          verbesWalkthrough(_items[_index]),
+        );
+      case SpriteSkillKind.shield:
+      case SpriteSkillKind.mend:
+        break;
+    }
+  }
+
+  Future<void> _recordCurrent() async {
+    if (_recorded) return;
+    _recorded = true;
+    final correct = _selected == _items[_index].answer;
+    if (correct) _score++;
+    await widget.progress.recordAttempt('verbes', correct);
+    if (!mounted) return;
+    celebrateUnlocks(
+      context,
+      widget.sprites.recordAnswer(
+        correct,
+        skill: 'verbes',
+        assisted: _assisted,
+        retried: _retried,
+      ),
+    );
   }
 
   Future<void> _select(String option) async {
     if (_checked) return;
     final correct = option == _items[_index].answer;
+    final retryOffered = !correct && _extraCharges > 0;
     setState(() {
       _selected = option;
       _checked = true;
-      if (correct) _score++;
+      _reactionLine = correct ? companionCheerCorrect : companionCheerWrong;
+      _reactionState =
+          correct ? SpriteAnimState.victory : SpriteAnimState.idle;
+      if (retryOffered) {
+        _extraCharges--;
+        _retryPending = true;
+      }
     });
-    await widget.progress.recordAttempt('verbes', correct);
-    if (!mounted) return;
-    celebrateUnlocks(context, widget.sprites.recordAnswer(correct));
+    if (!retryOffered) await _recordCurrent();
+  }
+
+  void _retry() {
+    setState(() {
+      _retried = true;
+      _retryPending = false;
+      _checked = false;
+      _selected = null;
+      _reactionLine = null;
+      _reactionState = SpriteAnimState.idle;
+    });
   }
 
   Future<void> _next() async {
-    await _maybeOfferBattle();
+    if (_retryPending) {
+      setState(() => _retryPending = false);
+      await _recordCurrent();
+    }
     if (!mounted) return;
-    if (_index + 1 < _items.length) {
+    if (_index + 1 < 10) {
       setState(() {
         _index++;
-        _selected = null;
-        _checked = false;
+        _resetExercise();
       });
+      await _saveSnapshot();
     } else {
       final unlocks = widget.sprites.recordSetFinished(
         'verbes',
-        perfect: _score == _items.length,
+        perfect: _score == 10,
       );
-      setState(() => _index = _items.length);
-      celebrateUnlocks(context, unlocks);
+      await _snapshots.clearSession();
+      setState(() => _index = 10);
+      if (mounted) celebrateUnlocks(context, unlocks);
     }
   }
 
-  /// À une frontière de question, offre un combat de boss prêt,
-  /// une fois par session de pratique.
-  Future<void> _maybeOfferBattle() async {
-    if (_battleOffered) return;
-    final offered = await offerBattleIfReady(
-      context,
-      progress: widget.progress,
-      sprites: widget.sprites,
-      tts: widget.tts,
+  void _restart() {
+    final pool = _forProfile(
+      verbItems,
+      widget.profile.grade,
+      widget.profile.stream,
+      (i) => i.grade,
+      (i) => i.stream,
     );
-    if (offered) _battleOffered = true;
+    setState(() {
+      _items = buildRun(pool, random: widget.runRandom);
+      _index = 0;
+      _score = 0;
+      _resetExercise();
+    });
+    _saveSnapshot();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_index >= _items.length) {
-      return _FinishScreen(
+    if (_index >= 10) {
+      return SessionFinishScreen(
         title: 'Conjuguer les verbes',
-        score: _score,
-        total: _items.length,
-        onRestart: () => setState(() {
-          _index = 0;
-          _score = 0;
-          _selected = null;
-          _checked = false;
-        }),
+        scoreText: '$_score bonnes réponses sur 10.',
+        sprites: widget.sprites,
+        progress: widget.progress,
+        tts: widget.tts,
+        onRestart: _restart,
       );
     }
     final item = _items[_index];
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Verbes, ${_index + 1} sur ${_items.length}'),
-      ),
+      appBar: AppBar(title: Text('Verbes, ${_index + 1} sur 10')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          CompanionBar(
+            sprites: widget.sprites,
+            canSwap: _canSwap,
+            skillEnabled: _skillEnabled,
+            skillArmed: _extraCharges > 0,
+            onSkillTap: _useSkill,
+            onSwapTap: _swapCompanion,
+            reactionLine: _reactionLine,
+            reactionState: _reactionState,
+          ),
+          const SizedBox(height: 12),
+          SessionProgress(index: _index, checked: _checked),
+          const SizedBox(height: 16),
           Text(
             'Complète la phrase avec la bonne forme du verbe ${item.infinitive} (${item.tenseLabel}).',
             style: const TextStyle(fontSize: 16),
@@ -366,28 +764,29 @@ class _VerbScreenState extends State<VerbScreen> {
           ),
           const SizedBox(height: 16),
           for (final option in item.options)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: FilledButton.tonal(
-                onPressed: _checked ? null : () => _select(option),
-                style: FilledButton.styleFrom(
-                  backgroundColor: _checked
-                      ? (option == item.answer
-                          ? Colors.green.shade200
-                          : (option == _selected ? Colors.red.shade200 : null))
-                      : null,
+            if (!_hiddenOptions.contains(option))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: FilledButton.tonal(
+                  onPressed: _checked ? null : () => _select(option),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _checked
+                        ? (option == item.answer
+                            ? GamePalette.green.withValues(alpha: 0.35)
+                            : (option == _selected
+                                ? GamePalette.red.withValues(alpha: 0.35)
+                                : null))
+                        : null,
+                  ),
+                  child: Text(option, style: const TextStyle(fontSize: 18)),
                 ),
-                child: Text(option, style: const TextStyle(fontSize: 18)),
               ),
-            ),
           if (_checked) ...[
             const SizedBox(height: 8),
-            Container(
+            GameCard(
+              accent:
+                  _selected == item.answer ? GamePalette.green : GamePalette.red,
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: _selected == item.answer ? Colors.green.shade100 : Colors.red.shade100,
-                borderRadius: BorderRadius.circular(8),
-              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -408,9 +807,21 @@ class _VerbScreenState extends State<VerbScreen> {
               ),
             ),
             const SizedBox(height: 16),
+            if (_retryPending) ...[
+              const Text(
+                'Deuxième chance ! Essaie encore.',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              FilledButton(
+                onPressed: _retry,
+                child: const Text('Essayer encore'),
+              ),
+              const SizedBox(height: 8),
+            ],
             FilledButton(
               onPressed: _next,
-              child: Text(_index + 1 < _items.length ? 'Verbe suivant' : 'Voir mon score'),
+              child: Text(_index + 1 < 10 ? 'Verbe suivant' : 'Voir mon score'),
             ),
           ],
         ],
@@ -424,6 +835,8 @@ class DictationScreen extends StatefulWidget {
   final ProgressService progress;
   final TtsService tts;
   final SpriteService sprites;
+  final Random? runRandom;
+  final SessionSnapshot? resumeSnapshot;
 
   const DictationScreen({
     super.key,
@@ -431,6 +844,8 @@ class DictationScreen extends StatefulWidget {
     required this.progress,
     required this.tts,
     required this.sprites,
+    this.runRandom,
+    this.resumeSnapshot,
   });
 
   @override
@@ -438,7 +853,7 @@ class DictationScreen extends StatefulWidget {
 }
 
 class _DictationScreenState extends State<DictationScreen> {
-  late final List<DictationItem> _items;
+  late List<DictationItem> _items;
   int _index = 0;
   final _controller = TextEditingController();
   bool? _frenchAvailable;
@@ -446,23 +861,53 @@ class _DictationScreenState extends State<DictationScreen> {
   int _score = 0;
   int _maxScore = 0;
   bool _played = false;
-  bool _allPerfect = true;
-  bool _battleOffered = false;
+  int _cleanCount = 0;
+  bool _assisted = false;
+  bool _retried = false;
+  bool _touched = false;
+  bool _retryPending = false;
+  bool _recorded = false;
+  int _extraCharges = 0;
+  bool _hintUsed = false;
+  String? _hintText;
+  List<DictationWord>? _pendingResults;
+  String? _reactionLine;
+  SpriteAnimState _reactionState = SpriteAnimState.idle;
+
+  SnapshotStore get _snapshots => SnapshotStore(widget.progress.prefs);
+  SpriteDef? get _companion => widget.sprites.companionSprite;
+  bool get _legendaire => _companion?.rarity == Rarity.legendaire;
+  bool get _checked => _results != null || _retryPending;
 
   @override
   void initState() {
     super.initState();
-    _items = _forProfile(
+    final pool = _forProfile(
       dictationItems,
       widget.profile.grade,
       widget.profile.stream,
       (i) => i.grade,
       (i) => i.stream,
     );
+    final snapshot = widget.resumeSnapshot;
+    final restored = snapshot == null
+        ? null
+        : _rebuildRun(pool, snapshot.itemIds, (i) => i.id);
+    if (snapshot != null && restored != null && snapshot.skill == 'dictee') {
+      _items = restored;
+      _index = snapshot.index;
+      _score = snapshot.score;
+      _maxScore = snapshot.maxScore;
+      _cleanCount = snapshot.cleanCount;
+    } else {
+      if (snapshot != null) _snapshots.clearSession();
+      _items = buildRun(pool, random: widget.runRandom);
+    }
     _controller.addListener(() => setState(() {}));
     widget.tts.frenchAvailable.then((value) {
       if (mounted) setState(() => _frenchAvailable = value);
     });
+    _saveSnapshot();
   }
 
   @override
@@ -471,92 +916,239 @@ class _DictationScreenState extends State<DictationScreen> {
     super.dispose();
   }
 
+  Future<void> _saveSnapshot() async {
+    if (_index >= 10) return;
+    await _snapshots.saveSession(
+      SessionSnapshot(
+        skill: 'dictee',
+        itemIds: [for (final i in _items) i.id],
+        index: _index,
+        score: _score,
+        maxScore: _maxScore,
+        cleanCount: _cleanCount,
+      ),
+    );
+  }
+
+  void _resetExercise() {
+    _controller.clear();
+    _results = null;
+    _pendingResults = null;
+    _played = false;
+    _assisted = false;
+    _retried = false;
+    _touched = false;
+    _retryPending = false;
+    _recorded = false;
+    _extraCharges = 0;
+    _hintUsed = false;
+    _hintText = null;
+    _reactionLine = null;
+    _reactionState = SpriteAnimState.idle;
+  }
+
+  bool get _canSwap =>
+      (_checked && !_retryPending) ||
+      (_index == 0 && !_checked && !_touched && !_assisted && _extraCharges == 0);
+
+  bool get _skillEnabled {
+    final companion = _companion;
+    if (companion == null || !companion.skillPracticeUsable) return false;
+    if (!widget.sprites.canAffordSkill(companion.skillKind)) return false;
+    if (_checked) return false;
+    if (companion.skillKind == SpriteSkillKind.extraAttempt) {
+      return _extraCharges == 0;
+    }
+    return !_hintUsed;
+  }
+
+  Future<void> _swapCompanion() async {
+    final chosen = await showSpritePicker(
+      context,
+      sprites: widget.sprites,
+      currentId: _companion?.id,
+    );
+    if (chosen != null) {
+      await widget.sprites.setCompanion(chosen);
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _useSkill() async {
+    final companion = _companion;
+    if (companion == null || !_skillEnabled) return;
+    if (!widget.sprites.spendSkillPoints(companion.skillKind)) return;
+    switch (companion.skillKind) {
+      case SpriteSkillKind.extraAttempt:
+        setState(() {
+          _assisted = true;
+          _extraCharges = _legendaire ? 2 : 1;
+        });
+      case SpriteSkillKind.hint:
+        setState(() {
+          _assisted = true;
+          _hintUsed = true;
+          final words = _items[_index].text.split(' ');
+          _hintText = _legendaire && words.length > 1
+              ? 'Premiers mots : ${words[0]} ${words[1]}'
+              : 'Premier mot : ${words.first}';
+        });
+      case SpriteSkillKind.walkthrough:
+        setState(() {
+          _assisted = true;
+          _hintUsed = true;
+          if (companion.skillComboExtra) _extraCharges = 1;
+        });
+        await showWalkthroughDialog(
+          context,
+          dicteeWalkthrough(_items[_index]),
+          onReplay: _play,
+        );
+      case SpriteSkillKind.shield:
+      case SpriteSkillKind.mend:
+        break;
+    }
+  }
+
   Future<void> _play() async {
     final ok = await widget.tts.speak(
       _items[_index].text,
       speed: widget.progress.speechSpeed,
     );
-    setState(() => _played = ok);
+    if (mounted) setState(() => _played = ok);
   }
 
-  Future<void> _check() async {
-    final results = scoreDictation(_items[_index].text, _controller.text);
+  Future<void> _recordCurrent(List<DictationWord> results) async {
+    if (_recorded) return;
+    _recorded = true;
     final points = dictationPoints(results);
     final max = results.length * 2;
     final clean = results.every((w) => w.status != WordStatus.wrong);
-    if (points < max) _allPerfect = false;
-    setState(() {
-      _results = results;
-      _score += points;
-      _maxScore += max;
-    });
+    final exact = results.every((w) => w.status == WordStatus.correct);
+    if (clean) _cleanCount++;
+    _score += points;
+    _maxScore += max;
     await widget.progress.recordPoints('dictee', points, max);
     if (!mounted) return;
     celebrateUnlocks(
       context,
-      widget.sprites.recordDictationSentence(clean: clean),
+      widget.sprites.recordDictationSentence(
+        clean: clean,
+        exact: exact,
+        assisted: _assisted,
+        retried: _retried,
+      ),
     );
+  }
+
+  Future<void> _check() async {
+    final results = scoreDictation(_items[_index].text, _controller.text);
+    final clean = results.every((w) => w.status != WordStatus.wrong);
+    final retryOffered = !clean && _extraCharges > 0;
+    setState(() {
+      _reactionLine = clean ? companionCheerCorrect : companionCheerWrong;
+      _reactionState = clean ? SpriteAnimState.victory : SpriteAnimState.idle;
+      if (retryOffered) {
+        _extraCharges--;
+        _retryPending = true;
+        _pendingResults = results;
+      } else {
+        _results = results;
+      }
+    });
+    if (!retryOffered) await _recordCurrent(results);
+  }
+
+  void _retry() {
+    setState(() {
+      _retried = true;
+      _retryPending = false;
+      _pendingResults = null;
+      _controller.clear();
+      _reactionLine = null;
+      _reactionState = SpriteAnimState.idle;
+    });
   }
 
   Future<void> _next() async {
-    await _maybeOfferBattle();
+    if (_retryPending) {
+      final pending = _pendingResults!;
+      setState(() {
+        _retryPending = false;
+        _results = pending;
+        _pendingResults = null;
+      });
+      await _recordCurrent(pending);
+    }
     if (!mounted) return;
-    if (_index + 1 < _items.length) {
+    if (_index + 1 < 10) {
       setState(() {
         _index++;
-        _controller.clear();
-        _results = null;
-        _played = false;
+        _resetExercise();
       });
+      await _saveSnapshot();
     } else {
       final unlocks = widget.sprites.recordSetFinished(
         'dictee',
-        perfect: _allPerfect,
+        perfect: _cleanCount == 10,
       );
-      setState(() => _index = _items.length);
-      celebrateUnlocks(context, unlocks);
+      await _snapshots.clearSession();
+      setState(() => _index = 10);
+      if (mounted) celebrateUnlocks(context, unlocks);
     }
   }
 
-  /// À une frontière de question, offre un combat de boss prêt,
-  /// une fois par session de pratique.
-  Future<void> _maybeOfferBattle() async {
-    if (_battleOffered) return;
-    final offered = await offerBattleIfReady(
-      context,
-      progress: widget.progress,
-      sprites: widget.sprites,
-      tts: widget.tts,
+  void _restart() {
+    final pool = _forProfile(
+      dictationItems,
+      widget.profile.grade,
+      widget.profile.stream,
+      (i) => i.grade,
+      (i) => i.stream,
     );
-    if (offered) _battleOffered = true;
+    setState(() {
+      _items = buildRun(pool, random: widget.runRandom);
+      _index = 0;
+      _score = 0;
+      _maxScore = 0;
+      _cleanCount = 0;
+      _resetExercise();
+    });
+    _saveSnapshot();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_index >= _items.length) {
-      return _FinishScreen(
+    if (_index >= 10) {
+      return SessionFinishScreen(
         title: 'Dictée',
-        score: _score,
-        total: _maxScore,
-        scoreLabel: 'points',
-        onRestart: () => setState(() {
-          _index = 0;
-          _score = 0;
-          _maxScore = 0;
-          _allPerfect = true;
-          _controller.clear();
-          _results = null;
-        }),
+        scoreText: '$_score points sur $_maxScore.',
+        sprites: widget.sprites,
+        progress: widget.progress,
+        tts: widget.tts,
+        onRestart: _restart,
       );
     }
     final item = _items[_index];
+    final shownResults = _results ?? _pendingResults;
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Dictée, ${_index + 1} sur ${_items.length}'),
-      ),
+      appBar: AppBar(title: Text('Dictée, ${_index + 1} sur 10')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          CompanionBar(
+            sprites: widget.sprites,
+            canSwap: _canSwap,
+            skillEnabled: _skillEnabled,
+            skillArmed: _extraCharges > 0,
+            onSkillTap: _useSkill,
+            onSwapTap: _swapCompanion,
+            reactionLine: _reactionLine,
+            reactionState: _reactionState,
+          ),
+          const SizedBox(height: 12),
+          SessionProgress(index: _index, checked: _checked),
+          const SizedBox(height: 16),
           const Text(
             'Écoute la phrase, puis écris exactement ce que tu entends.',
             style: TextStyle(fontSize: 16),
@@ -564,7 +1156,7 @@ class _DictationScreenState extends State<DictationScreen> {
           const SizedBox(height: 16),
           if (_frenchAvailable == false)
             Card(
-              color: const Color(0xFFFFF3E0),
+              color: const Color(0xFF3A2E14),
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Text(
@@ -579,42 +1171,52 @@ class _DictationScreenState extends State<DictationScreen> {
             icon: const Icon(Icons.volume_up),
             label: const Text('Écouter la phrase'),
           ),
-          if (_played == false && _results == null)
+          if (_played == false && shownResults == null)
             const Padding(
               padding: EdgeInsets.only(top: 8),
               child: Text('Touche Écouter pour entendre la phrase. Tu peux l\u2019écouter plusieurs fois.'),
             ),
+          if (_hintText != null) ...[
+            const SizedBox(height: 12),
+            GameCard(
+              accent: GamePalette.gold,
+              padding: const EdgeInsets.all(12),
+              child: Text(_hintText!),
+            ),
+          ],
           const SizedBox(height: 16),
           TextField(
             controller: _controller,
+            enabled: !_checked || _retryPending == false && _results == null,
             maxLines: 3,
             decoration: const InputDecoration(
               labelText: 'Écris la phrase ici',
               border: OutlineInputBorder(),
             ),
+            onChanged: (_) => _touched = true,
           ),
           const SizedBox(height: 16),
-          if (_results == null)
+          if (shownResults == null)
             FilledButton(
               onPressed: _controller.text.trim().isEmpty ? null : _check,
               child: const Text('Vérifier'),
             ),
-          if (_results != null) ...[
+          if (shownResults != null) ...[
             const Text('Ta phrase, mot par mot.', style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 6,
               runSpacing: 6,
               children: [
-                for (final w in _results!)
+                for (final w in shownResults)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: w.status == WordStatus.correct
-                          ? Colors.green.shade100
+                          ? GamePalette.green.withValues(alpha: 0.3)
                           : (w.status == WordStatus.accent
-                              ? Colors.orange.shade100
-                              : Colors.red.shade100),
+                              ? GamePalette.orange.withValues(alpha: 0.3)
+                              : GamePalette.red.withValues(alpha: 0.3)),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -631,7 +1233,7 @@ class _DictationScreenState extends State<DictationScreen> {
               style: TextStyle(fontStyle: FontStyle.italic),
             ),
             const SizedBox(height: 8),
-            Text(dictationEnglishSummary(_results!)),
+            Text(dictationEnglishSummary(shownResults)),
             const SizedBox(height: 8),
             Text(item.hint),
             const SizedBox(height: 4),
@@ -640,67 +1242,24 @@ class _DictationScreenState extends State<DictationScreen> {
               style: const TextStyle(fontStyle: FontStyle.italic),
             ),
             const SizedBox(height: 16),
+            if (_retryPending) ...[
+              const Text(
+                'Deuxième chance ! Essaie encore.',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              FilledButton(
+                onPressed: _retry,
+                child: const Text('Essayer encore'),
+              ),
+              const SizedBox(height: 8),
+            ],
             FilledButton(
               onPressed: _next,
-              child: Text(_index + 1 < _items.length ? 'Dictée suivante' : 'Voir mon score'),
+              child: Text(_index + 1 < 10 ? 'Dictée suivante' : 'Voir mon score'),
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _FinishScreen extends StatelessWidget {
-  final String title;
-  final int score;
-  final int total;
-  final String scoreLabel;
-  final VoidCallback onRestart;
-
-  const _FinishScreen({
-    required this.title,
-    required this.score,
-    required this.total,
-    this.scoreLabel = 'bonnes réponses',
-    required this.onRestart,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.star, size: 64, color: Colors.amber),
-              const SizedBox(height: 16),
-              Text(
-                'Bravo, tu as terminé!',
-                style: Theme.of(context).textTheme.headlineSmall,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '$score $scoreLabel sur $total.',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: onRestart,
-                child: const Text('Recommencer'),
-              ),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Retour à l\u2019accueil'),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

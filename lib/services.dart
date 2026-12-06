@@ -6,6 +6,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
+import 'session_snapshot.dart';
 
 /// Scores and word bank, stored on the device only.
 class ProgressService extends ChangeNotifier {
@@ -66,6 +67,7 @@ class ProgressService extends ChangeNotifier {
       await prefs.setInt('correct_$skill', correctFor(skill) + 1);
     }
     await _touchStreak();
+    await touchLastSaved(prefs);
     notifyListeners();
   }
 
@@ -73,6 +75,7 @@ class ProgressService extends ChangeNotifier {
     await prefs.setInt('total_$skill', totalFor(skill) + maxPoints);
     await prefs.setInt('correct_$skill', correctFor(skill) + points);
     await _touchStreak();
+    await touchLastSaved(prefs);
     notifyListeners();
   }
 
@@ -109,12 +112,14 @@ class ProgressService extends ChangeNotifier {
   Future<void> markIntroduced(List<String> ids) async {
     final current = introducedWordIds..addAll(ids);
     await prefs.setStringList('introducedWords', current.toList());
+    await touchLastSaved(prefs);
     notifyListeners();
   }
 
   Future<void> markKnown(String id) async {
     final current = knownWordIds..add(id);
     await prefs.setStringList('knownWords', current.toList());
+    await touchLastSaved(prefs);
     notifyListeners();
   }
 
@@ -126,6 +131,30 @@ class ProgressService extends ChangeNotifier {
       current.add(id);
     }
     await prefs.setStringList('knownWords', current.toList());
+    await touchLastSaved(prefs);
+    notifyListeners();
+  }
+
+  /// Setup keys kept by a progress restart: profile, voice speed,
+  /// and display preferences. Everything else is progress.
+  static const Set<String> preservedSetupKeys = {
+    'hasProfile',
+    'name',
+    'grade',
+    'stream',
+    'speechSpeed',
+    'sprite_statsEnglish',
+  };
+
+  /// Clears every progress key while keeping the setup allowlist,
+  /// so the app equals a fresh install with setup kept.
+  Future<void> resetProgressKeepingSetup() async {
+    for (final key in prefs.getKeys().toList()) {
+      if (!preservedSetupKeys.contains(key)) {
+        await prefs.remove(key);
+      }
+    }
+    await touchLastSaved(prefs);
     notifyListeners();
   }
 

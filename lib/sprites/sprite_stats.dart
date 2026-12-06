@@ -50,6 +50,9 @@ class SpriteStats {
 
   /// Skill keys with at least one perfect set.
   Set<String> perfectSets = {};
+
+  /// Boss battles won so far, fed from the battle counters.
+  int battleWins = 0;
 }
 
 /// Content available to the current profile, used by the rules that
@@ -79,6 +82,23 @@ Set<String> evaluateAccomplishments(SpriteStats stats, ProfileContent content) {
   check('correct_50', stats.correctAnswers >= 50);
   check('correct_150', stats.correctAnswers >= 150);
   check('correct_300', stats.correctAnswers >= 300);
+  check('correct_400', stats.correctAnswers >= 400);
+  check('correct_500', stats.correctAnswers >= 500);
+  check('correct_750', stats.correctAnswers >= 750);
+  check('correct_1000', stats.correctAnswers >= 1000);
+
+  check('boss_win_1', stats.battleWins >= 1);
+  check('boss_tier_3', stats.battleWins >= 3);
+  check('boss_tier_5', stats.battleWins >= 5);
+  check('boss_tier_8', stats.battleWins >= 8);
+
+  check('perfect_3_skills', stats.perfectSets.length >= 3);
+  check(
+    'perfect_6_skills',
+    stats.perfectSets.containsAll(
+      {'phrases', 'verbes', 'dictee', 'lecture', 'ecriture', 'vocabulaire'},
+    ),
+  );
 
   check('run_3', stats.bestRun >= 3);
   check('run_5', stats.bestRun >= 5);
@@ -116,6 +136,8 @@ Set<String> evaluateAccomplishments(SpriteStats stats, ProfileContent content) {
 
   check('days_3', stats.practiceDays.length >= 3);
   check('days_10', stats.practiceDays.length >= 10);
+  check('days_14', stats.practiceDays.length >= 14);
+  check('days_30', stats.practiceDays.length >= 30);
 
   check(
     'complete_level',

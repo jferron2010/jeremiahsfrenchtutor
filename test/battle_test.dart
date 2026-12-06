@@ -24,6 +24,10 @@ SpriteDef _strongest(List<SpriteDef> sprites) =>
 SpriteDef _weakest(List<SpriteDef> sprites) =>
     sprites.reduce((a, b) => a.puissance <= b.puissance ? a : b);
 
+List<SpriteDef> _ranked(List<SpriteDef> sprites) =>
+    List<SpriteDef>.of(sprites)
+      ..sort((a, b) => b.puissance.compareTo(a.puissance));
+
 Future<SpriteService> _service(Map<String, Object> values) async {
   SharedPreferences.setMockInitialValues({
     'hasProfile': true,
@@ -69,7 +73,7 @@ void main() {
 
     test('signature fires on every third correct in a row', () {
       final sprite = _strongest(_byRarity(Rarity.commun));
-      final battle = BattleState(sprite: sprite, boss: bossForWins(0));
+      final battle = BattleState(sprite: sprite, boss: bossForWins(sprite, 0));
       expect(battle.answer(true).signatureFired, isFalse);
       expect(battle.answer(true).signatureFired, isFalse);
       final third = battle.answer(true);
@@ -83,7 +87,7 @@ void main() {
 
     test('a wrong answer resets the signature streak', () {
       final sprite = _strongest(_byRarity(Rarity.commun));
-      final battle = BattleState(sprite: sprite, boss: bossForWins(0));
+      final battle = BattleState(sprite: sprite, boss: bossForWins(sprite, 0));
       battle.answer(true);
       battle.answer(true);
       battle.answer(false);
@@ -92,101 +96,195 @@ void main() {
     });
   });
 
-  group('boss scaling', () {
-    test('tiers run 1 to 10 then scale gently', () {
-      expect(bossForWins(0).tier, 1);
-      expect(bossForWins(0).maxHp, 60);
-      expect(bossForWins(9).tier, 10);
-      expect(bossForWins(9).maxHp, 600);
-      expect(bossForWins(9).attack, 74);
-      final eleven = bossForWins(10);
-      expect(eleven.tier, 11);
-      expect(eleven.maxHp, 642);
-      expect(eleven.attack, 78);
-      expect(eleven.sprite.id, bossSprites.last.id);
-      expect(bossForWins(15).attack, 98);
+  group('boss peg', () {
+    test('peg is the third strongest earned sprite', () {
+      final weak = _weakest(_byRarity(Rarity.commun));
+      final rare = _strongest(_byRarity(Rarity.rare));
+      final epique = _strongest(_byRarity(Rarity.epique));
+      final legendaire = _strongest(_byRarity(Rarity.legendaire));
+      expect(pegSpriteFor([weak, legendaire, rare, epique]).id, rare.id);
     });
 
-    test('boss HP and attack grow every tier', () {
-      for (var wins = 0; wins < 20; wins++) {
-        final a = bossForWins(wins);
-        final b = bossForWins(wins + 1);
+    test('peg falls back to the weakest with fewer than three earned', () {
+      final weak = _weakest(_byRarity(Rarity.commun));
+      final strong = _strongest(_byRarity(Rarity.epique));
+      expect(pegSpriteFor([strong, weak]).id, weak.id);
+      expect(pegSpriteFor([strong]).id, strong.id);
+    });
+
+    test('peg falls back to the weakest Commun with none earned', () {
+      expect(pegSpriteFor(const []).id, _weakest(_byRarity(Rarity.commun)).id);
+    });
+
+    test('boss ladder names and sprites follow wins', () {
+      final peg = _strongest(_byRarity(Rarity.rare));
+      expect(bossForWins(peg, 0).tier, 1);
+      expect(bossForWins(peg, 0).sprite.id, bossSprites.first.id);
+      expect(bossForWins(peg, 9).tier, 10);
+      expect(bossForWins(peg, 9).sprite.id, bossSprites.last.id);
+      expect(bossForWins(peg, 10).tier, 11);
+      expect(bossForWins(peg, 10).sprite.id, bossSprites.last.id);
+    });
+
+    test('escalation grows PV and attack by about 5 percent per tier', () {
+      final peg = _strongest(_byRarity(Rarity.epique));
+      for (var wins = 0; wins < 12; wins++) {
+        final a = bossForWins(peg, wins);
+        final b = bossForWins(peg, wins + 1);
         expect(b.maxHp, greaterThan(a.maxHp), reason: 'tier ${a.tier}');
         expect(b.attack, greaterThan(a.attack), reason: 'tier ${a.tier}');
+        expect(b.maxHp / a.maxHp, closeTo(1.05, 0.02), reason: 'tier ${a.tier}');
+        expect(b.attack / a.attack, closeTo(1.05, 0.03), reason: 'tier ${a.tier}');
       }
+    });
+
+    test('a stronger peg makes a stronger boss', () {
+      final weakBoss = bossForWins(_weakest(_byRarity(Rarity.commun)), 0);
+      final strongBoss = bossForWins(_strongest(_byRarity(Rarity.legendaire)), 0);
+      expect(strongBoss.maxHp, greaterThan(weakBoss.maxHp));
+      expect(strongBoss.attack, greaterThan(weakBoss.attack));
     });
   });
 
-  group('balance at 70 percent accuracy', () {
-    test('every Commun sprite beats Boss 1', () {
-      for (final sprite in _byRarity(Rarity.commun)) {
-        expect(
-          simulateBattle(sprite, bossForWins(0)),
-          isTrue,
-          reason: sprite.name,
+  group('party balance at 70 percent accuracy', () {
+    final collections = <String, List<SpriteDef>>{
+      'commons': _byRarity(Rarity.commun),
+      'commons and rares': [
+        ..._byRarity(Rarity.commun),
+        ..._byRarity(Rarity.rare),
+      ],
+      'without legendaries':
+          spriteCatalog.where((s) => s.rarity != Rarity.legendaire).toList(),
+      'full catalog': spriteCatalog,
+    };
+
+    test('top three wins, peg party is near even, solo peg loses', () {
+      for (final entry in collections.entries) {
+        final ranked = _ranked(entry.value);
+        final peg = pegSpriteFor(entry.value);
+        final boss = bossForWins(peg, 0);
+        final top3 = simulatePartyBattle(ranked.take(3).toList(), boss);
+        expect(top3.won, isTrue, reason: '${entry.key} top three');
+
+        final pegParty = simulatePartyBattle(
+          [ranked[2], ranked[3], ranked[4]],
+          boss,
         );
+        final nearEven = pegParty.won
+            ? pegParty.partyHpRemaining / pegParty.partyHpMax <= 0.15
+            : pegParty.bossDamageRatio >= 0.85;
+        expect(nearEven, isTrue, reason: '${entry.key} peg party');
+
+        final soloPeg = simulatePartyBattle([peg], boss);
+        expect(soloPeg.won, isFalse, reason: '${entry.key} solo peg');
       }
     });
 
-    test('no Commun sprite can outlast Boss 5', () {
-      for (final sprite in _byRarity(Rarity.commun)) {
-        expect(
-          simulateBattle(sprite, bossForWins(4)),
-          isFalse,
-          reason: sprite.name,
+    test('escalation bites the same collection at later tiers', () {
+      for (final collection in [
+        spriteCatalog.where((s) => s.rarity != Rarity.legendaire).toList(),
+        spriteCatalog,
+      ]) {
+        final ranked = _ranked(collection);
+        final peg = pegSpriteFor(collection);
+        final tier1 = simulatePartyBattle(
+          ranked.take(3).toList(),
+          bossForWins(peg, 0),
         );
+        final tier8 = simulatePartyBattle(
+          ranked.take(3).toList(),
+          bossForWins(peg, 7),
+        );
+        expect(tier1.won, isTrue);
+        expect(tier8.won, isFalse);
+        expect(tier8.bossDamageRatio, lessThan(tier1.bossDamageRatio));
+        expect(tier8.partyHpRemaining, lessThan(tier1.partyHpRemaining));
       }
     });
 
-    test('a mid Rare beats Boss 5 but not Boss 7', () {
-      final rares = _byRarity(Rarity.rare)
-        ..sort((a, b) => a.puissance.compareTo(b.puissance));
-      final mid = rares[rares.length ~/ 2];
-      expect(simulateBattle(mid, bossForWins(4)), isTrue, reason: mid.name);
-      expect(simulateBattle(mid, bossForWins(6)), isFalse, reason: mid.name);
-    });
-
-    test('every Épique beats Boss 7', () {
-      for (final sprite in _byRarity(Rarity.epique)) {
-        expect(
-          simulateBattle(sprite, bossForWins(6)),
-          isTrue,
-          reason: sprite.name,
-        );
-      }
-    });
-
-    test('the top tier needs a strong Épique or better', () {
-      final epiqs = _byRarity(Rarity.epique);
-      expect(simulateBattle(_weakest(epiqs), bossForWins(9)), isFalse);
-      expect(simulateBattle(_strongest(epiqs), bossForWins(9)), isTrue);
-      for (final sprite in _byRarity(Rarity.legendaire)) {
-        expect(
-          simulateBattle(sprite, bossForWins(9)),
-          isTrue,
-          reason: sprite.name,
-        );
-      }
-    });
-
-    test('the strongest Légendaire keeps winning past tier 10', () {
-      final best = _strongest(_byRarity(Rarity.legendaire));
-      expect(simulateBattle(best, bossForWins(11)), isTrue);
-    });
-
-    test('perfect play always wins, even with the weakest Commun', () {
+    test('perfect play always wins', () {
+      final peg = pegSpriteFor(spriteCatalog);
       final weakest = _weakest(_byRarity(Rarity.commun));
       expect(
-        simulateBattle(weakest, bossForWins(9), correctPer20: 20),
+        simulateBattle(weakest, bossForWins(peg, 9), correctPer20: 20),
         isTrue,
       );
+      final ranked = _ranked(spriteCatalog);
+      expect(
+        simulatePartyBattle(
+          ranked.take(3).toList(),
+          bossForWins(peg, 7),
+          correctPer20: 20,
+        ).won,
+        isTrue,
+      );
+    });
+
+    test('verdicts read the solo simulation margin', () {
+      final peg = pegSpriteFor(spriteCatalog);
+      final boss = bossForWins(peg, 0);
+      expect(battleVerdictFor(peg, boss), BattleVerdict.egal);
+      expect(
+        battleVerdictFor(_weakest(_byRarity(Rarity.commun)), boss),
+        BattleVerdict.desavantage,
+      );
+    });
+  });
+
+  group('party state', () {
+    test('swap brings in a fighter with its own PV', () {
+      final ranked = _ranked(spriteCatalog);
+      final battle = BattleState.party(
+        partySprites: ranked.take(3).toList(),
+        boss: bossForWins(ranked[2], 0),
+      );
+      battle.party[1].hp = 77;
+      expect(battle.swapTo(1), isTrue);
+      expect(battle.playerHp, 77);
+      expect(battle.sprite.id, ranked[1].id);
+    });
+
+    test('fainted sprites cannot return and loss waits for the whole party', () {
+      final ranked = _ranked(spriteCatalog);
+      final battle = BattleState.party(
+        partySprites: ranked.take(3).toList(),
+        boss: bossForWins(ranked[2], 0),
+      );
+      battle.party[0].hp = 1;
+      final firstFaint = battle.answer(false);
+      expect(firstFaint.activeFainted, isTrue);
+      expect(battle.over, isFalse);
+      expect(battle.swapTo(0), isFalse, reason: 'fainted cannot re enter');
+      expect(battle.swapTo(1), isTrue);
+
+      battle.party[1].hp = 1;
+      final secondFaint = battle.answer(false);
+      expect(secondFaint.activeFainted, isTrue);
+      expect(battle.over, isFalse);
+      expect(battle.swapTo(2), isTrue);
+
+      battle.party[2].hp = 1;
+      final lastFaint = battle.answer(false);
+      expect(lastFaint.activeFainted, isTrue);
+      expect(battle.over, isTrue);
+      expect(battle.won, isFalse);
+      expect(battle.standingCount, 0);
+    });
+
+    test('shielded wrong answers deal no damage', () {
+      final sprite = _strongest(_byRarity(Rarity.rare));
+      final battle = BattleState(sprite: sprite, boss: bossForWins(sprite, 0));
+      final event = battle.answer(false, shielded: true);
+      expect(event.damage, 0);
+      expect(battle.playerHp, battle.playerHpMax);
+      expect(battle.over, isFalse);
     });
   });
 
   group('win and lose outcomes', () {
     test('correct answers bring the boss to zero and win', () {
       final sprite = _strongest(_byRarity(Rarity.legendaire));
-      final battle = BattleState(sprite: sprite, boss: bossForWins(0));
+      final battle = BattleState(sprite: sprite, boss: bossForWins(sprite, 0));
       BattleEvent? event;
       while (!battle.over) {
         event = battle.answer(true);
@@ -199,7 +297,7 @@ void main() {
 
     test('wrong answers bring the sprite to zero and lose', () {
       final sprite = _weakest(_byRarity(Rarity.commun));
-      final battle = BattleState(sprite: sprite, boss: bossForWins(9));
+      final battle = BattleState(sprite: sprite, boss: bossForWins(sprite, 9));
       BattleEvent? event;
       while (!battle.over) {
         event = battle.answer(false);
@@ -211,7 +309,7 @@ void main() {
 
     test('answers after the battle ends change nothing', () {
       final sprite = _strongest(_byRarity(Rarity.legendaire));
-      final battle = BattleState(sprite: sprite, boss: bossForWins(0));
+      final battle = BattleState(sprite: sprite, boss: bossForWins(sprite, 0));
       while (!battle.over) {
         battle.answer(true);
       }
@@ -219,6 +317,189 @@ void main() {
       final event = battle.answer(false);
       expect(battle.playerHp, hp);
       expect(event.damage, 0);
+    });
+  });
+
+  group('earning skill capture', () {
+    test('crossing in verbes sets the earning skill to verbes', () async {
+      final sprites = await _service({
+        'sprite_unlocked': [_unlockEntry(spriteCatalog.first.id)],
+        'sprite_battleSince': 9,
+      });
+      sprites.recordAnswer(true, skill: 'verbes');
+      expect(sprites.battleAvailable, isTrue);
+      expect(sprites.battleEarningSkillKey, 'verbes');
+      expect(sprites.lastSkillKey, 'verbes');
+      expect(sprites.prefs.getString('sprite_battleEarningSkill'), 'verbes');
+    });
+
+    test('counting across skills captures the crossing skill', () async {
+      final sprites = await _service({
+        'sprite_unlocked': [_unlockEntry(spriteCatalog.first.id)],
+        'sprite_battleSince': 8,
+      });
+      sprites.recordAnswer(true, skill: 'phrases');
+      expect(sprites.battleAvailable, isFalse);
+      expect(sprites.battleEarningSkillKey, isNull);
+      expect(sprites.lastSkillKey, 'phrases');
+      sprites.recordAnswer(true, skill: 'dictee');
+      expect(sprites.battleAvailable, isTrue);
+      expect(sprites.battleEarningSkillKey, 'dictee');
+    });
+
+    test('battle answers never capture or move the last skill', () async {
+      final sprites = await _service({
+        'sprite_unlocked': [_unlockEntry(spriteCatalog.first.id)],
+        'sprite_battleSince': 10,
+        'sprite_lastSkill': 'phrases',
+      });
+      sprites.recordBattleAnswer(true);
+      sprites.recordBattleDictation(clean: true, exact: true);
+      expect(sprites.battleCorrectSince, 10);
+      expect(sprites.lastSkillKey, 'phrases');
+      expect(sprites.prefs.getString('sprite_battleEarningSkill'), isNull);
+      expect(sprites.battleEarningSkillKey, 'phrases');
+    });
+
+    test('loss keeps the earning skill and win clears it', () async {
+      final sprites = await _service({
+        'sprite_unlocked': [_unlockEntry(spriteCatalog.first.id)],
+        'sprite_battleSince': 10,
+        'sprite_battleEarningSkill': 'verbes',
+        'sprite_lastSkill': 'verbes',
+      });
+      sprites.recordBattleLoss();
+      expect(sprites.battleEarningSkillKey, 'verbes');
+      for (var i = 0; i < 5; i++) {
+        sprites.recordAnswer(true, skill: 'phrases');
+      }
+      expect(sprites.battleAvailable, isTrue);
+      expect(sprites.battleEarningSkillKey, 'verbes');
+      sprites.recordBattleWin();
+      expect(sprites.prefs.getString('sprite_battleEarningSkill'), isNull);
+      expect(sprites.battleEarningSkillKey, isNull);
+    });
+
+    test('v1.2.0 migration falls back to last skill or rotation', () async {
+      final noLast = await _service({
+        'sprite_unlocked': [_unlockEntry(spriteCatalog.first.id)],
+        'sprite_battleSince': 10,
+      });
+      expect(noLast.battleAvailable, isTrue);
+      expect(noLast.battleEarningSkillKey, isNull);
+
+      final withLast = await _service({
+        'sprite_unlocked': [_unlockEntry(spriteCatalog.first.id)],
+        'sprite_battleSince': 10,
+        'sprite_lastSkill': 'lecture',
+      });
+      expect(withLast.battleEarningSkillKey, 'lecture');
+
+      final stored = await _service({
+        'sprite_unlocked': [_unlockEntry(spriteCatalog.first.id)],
+        'sprite_battleSince': 10,
+        'sprite_battleEarningSkill': 'ecriture',
+        'sprite_lastSkill': 'phrases',
+      });
+      expect(stored.battleEarningSkillKey, 'ecriture');
+    });
+  });
+
+  group('skill points economy', () {
+    test('points land at 3 and 5 clean answers, then restart', () async {
+      final sprites = await _service({
+        'sprite_unlocked': [_unlockEntry(spriteCatalog.first.id)],
+      });
+      sprites.recordAnswer(true, skill: 'phrases');
+      sprites.recordAnswer(true, skill: 'phrases');
+      expect(sprites.skillPoints, 0, reason: 'no point at 2');
+      expect(sprites.cleanStreak, 2);
+      sprites.recordAnswer(true, skill: 'phrases');
+      expect(sprites.skillPoints, 1);
+      expect(sprites.cleanStreak, 3);
+      sprites.recordAnswer(true, skill: 'phrases');
+      expect(sprites.skillPoints, 1);
+      expect(sprites.cleanStreak, 4);
+      sprites.recordAnswer(true, skill: 'phrases');
+      expect(sprites.skillPoints, 2);
+      expect(sprites.cleanStreak, 0, reason: 'counter restarts after 5');
+    });
+
+    test('wrong, retried, and assisted answers break the streak', () async {
+      final sprites = await _service({
+        'sprite_unlocked': [_unlockEntry(spriteCatalog.first.id)],
+      });
+      sprites.recordAnswer(true, skill: 'verbes');
+      sprites.recordAnswer(true, skill: 'verbes');
+      sprites.recordAnswer(false, skill: 'verbes');
+      expect(sprites.cleanStreak, 0);
+      expect(sprites.skillPoints, 0);
+
+      sprites.recordAnswer(true, skill: 'verbes');
+      sprites.recordAnswer(true, skill: 'verbes');
+      sprites.recordAnswer(true, skill: 'verbes', retried: true);
+      expect(sprites.cleanStreak, 0);
+      expect(sprites.skillPoints, 0);
+
+      sprites.recordAnswer(true, skill: 'verbes');
+      sprites.recordAnswer(true, skill: 'verbes');
+      sprites.recordAnswer(true, skill: 'verbes', assisted: true);
+      expect(sprites.cleanStreak, 0);
+      expect(sprites.skillPoints, 0);
+    });
+
+    test('dictation points need an exact first check', () async {
+      final sprites = await _service({
+        'sprite_unlocked': [_unlockEntry(spriteCatalog.first.id)],
+      });
+      sprites.recordDictationSentence(clean: true, exact: false);
+      expect(sprites.cleanStreak, 0);
+      sprites.recordDictationSentence(clean: true, exact: true);
+      expect(sprites.cleanStreak, 1);
+      sprites.recordDictationSentence(clean: true, exact: true, retried: true);
+      expect(sprites.cleanStreak, 0);
+    });
+
+    test('bank caps at 5, persists, and spending is guarded', () async {
+      final sprites = await _service({
+        'sprite_unlocked': [_unlockEntry(spriteCatalog.first.id)],
+        'sprite_skillPoints': 5,
+        'sprite_cleanStreak': 4,
+      });
+      sprites.recordAnswer(true, skill: 'phrases');
+      expect(sprites.skillPoints, 5, reason: 'bank cap');
+      expect(sprites.cleanStreak, 0);
+
+      final prefs = await SharedPreferences.getInstance();
+      final rebuilt = SpriteService(prefs, ProgressService(prefs));
+      expect(rebuilt.skillPoints, 5);
+      expect(rebuilt.spendSkillPoints(SpriteSkillKind.walkthrough), isTrue);
+      expect(rebuilt.skillPoints, 2);
+      expect(rebuilt.spendSkillPoints(SpriteSkillKind.mend), isTrue);
+      expect(rebuilt.skillPoints, 0);
+      expect(rebuilt.spendSkillPoints(SpriteSkillKind.hint), isFalse);
+      expect(rebuilt.skillPoints, 0);
+      expect(rebuilt.canAffordSkill(SpriteSkillKind.hint), isFalse);
+    });
+
+    test('battle answers earn points without feeding the trigger', () async {
+      final sprites = await _service({
+        'sprite_unlocked': [_unlockEntry(spriteCatalog.first.id)],
+        'sprite_battleSince': 10,
+      });
+      sprites.recordBattleAnswer(true);
+      sprites.recordBattleAnswer(true);
+      sprites.recordBattleAnswer(true);
+      expect(sprites.skillPoints, 1);
+      expect(sprites.battleCorrectSince, 10);
+    });
+
+    test('skill costs match the points table', () {
+      expect(SpriteService.skillCost(SpriteSkillKind.hint), 1);
+      expect(SpriteService.skillCost(SpriteSkillKind.extraAttempt), 1);
+      expect(SpriteService.skillCost(SpriteSkillKind.shield), 2);
+      expect(SpriteService.skillCost(SpriteSkillKind.mend), 2);
+      expect(SpriteService.skillCost(SpriteSkillKind.walkthrough), 3);
     });
   });
 
@@ -310,16 +591,73 @@ void main() {
       expect(sprites.defaultBattleSprite!.id, weak.id);
     });
 
-    test('a qualified paragraph counts toward the battle trigger', () async {
+    test('writing rounds feed battle capture and paragraphs once', () async {
       final sprites = await _service({
         'sprite_unlocked': [_unlockEntry(spriteCatalog.first.id)],
       });
-      sprites.recordParagraph(
+      sprites.recordWritingRound(
         promptId: 'p1',
-        qualified: true,
-        text: 'Un texte assez long pour compter.',
+        fullyPassed: false,
+        targetPassed: true,
+        sentenceCount: 2,
+        text: 'Je joue dehors parce que je suis content. Je ris aussi.',
       );
+      expect(sprites.stats.paragraphsWritten, 1);
+      expect(sprites.battleCorrectSince, 0);
+      expect(sprites.stats.correctAnswers, 0);
+
+      sprites.recordWritingRound(
+        promptId: 'p1',
+        fullyPassed: true,
+        targetPassed: true,
+        sentenceCount: 2,
+        text: 'Je joue dehors parce que je suis content. Je ris aussi.',
+      );
+      expect(sprites.stats.paragraphsWritten, 1, reason: 'same text once');
       expect(sprites.battleCorrectSince, 1);
+      expect(sprites.stats.correctAnswers, 1);
+      expect(sprites.lastSkillKey, 'ecriture');
+
+      sprites.recordWritingRound(
+        promptId: 'p1',
+        fullyPassed: true,
+        targetPassed: true,
+        sentenceCount: 2,
+        text: 'Je cours dehors parce que je suis content. Je chante aussi.',
+      );
+      expect(sprites.stats.paragraphsWritten, 2);
+      expect(sprites.battleCorrectSince, 2);
+    });
+
+    test('new sprite milestones unlock through the service', () async {
+      final milestone = await _service({
+        'sprite_unlocked': [_unlockEntry(spriteCatalog.first.id)],
+        'sprite_correctAnswers': 399,
+      });
+      final granted = milestone.recordAnswer(true, skill: 'phrases');
+      expect(granted.map((s) => s.id), contains('sanglier_cendre'));
+
+      final perfect = await _service({
+        'sprite_unlocked': [_unlockEntry(spriteCatalog.first.id)],
+      });
+      perfect.recordSetFinished('phrases', perfect: true);
+      perfect.recordSetFinished('verbes', perfect: true);
+      final third = perfect.recordSetFinished('dictee', perfect: true);
+      expect(third.map((s) => s.id), contains('hibou_archives'));
+      perfect.recordSetFinished('lecture', perfect: true);
+      perfect.recordSetFinished('ecriture', perfect: true);
+      final sixth = perfect.recordSetFinished('vocabulaire', perfect: true);
+      expect(sixth.map((s) => s.id), contains('sphinx_etoiles'));
+
+      final days = await _service({
+        'sprite_unlocked': [_unlockEntry(spriteCatalog.first.id)],
+        'sprite_practiceDays': [
+          for (var i = 1; i <= 13; i++)
+            '2025-01-${i.toString().padLeft(2, '0')}',
+        ],
+      });
+      final dayGrant = days.recordAnswer(false, skill: 'phrases');
+      expect(dayGrant.map((s) => s.id), contains('licorne_brume'));
     });
   });
 
@@ -368,6 +706,23 @@ void main() {
           'Je joue dehors avec mon ami.',
         ),
         isFalse,
+      );
+    });
+
+    test('session rounds also need at least two sentences', () {
+      expect(
+        writingSessionCorrect(
+          'Utilise parce que pour expliquer.',
+          'Je suis content parce que je joue dehors.',
+        ),
+        isFalse,
+      );
+      expect(
+        writingSessionCorrect(
+          'Utilise parce que pour expliquer.',
+          'Je suis content parce que je joue dehors. Je ris avec mon ami.',
+        ),
+        isTrue,
       );
     });
 

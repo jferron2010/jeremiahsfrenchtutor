@@ -5,9 +5,11 @@
 import 'package:flutter/material.dart';
 
 import '../services.dart';
+import '../session_snapshot.dart';
 import '../sprites/sprite_data.dart';
 import '../sprites/sprite_service.dart';
 import '../sprites/sprite_widgets.dart';
+import '../theme.dart';
 import 'battle.dart';
 
 class CollectionScreen extends StatelessWidget {
@@ -91,31 +93,59 @@ class _BattleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final boss = sprites.nextBoss;
     final available = sprites.battleAvailable;
+    final snapshot = SnapshotStore(progress.prefs).loadBattle();
+    final earning = battleSkillForKey(sprites.battleEarningSkillKey);
     final String subtitle;
-    if (sprites.unlockedCount == 0) {
+    if (snapshot != null) {
+      subtitle =
+          'Boss ${snapshot.bossTier} • PV du boss ${snapshot.bossHp} • Équipe debout ${snapshot.standingCount} sur ${snapshot.partyIds.length}';
+    } else if (sprites.unlockedCount == 0) {
       subtitle = battleCardNoSprites;
     } else if (available) {
-      subtitle = '${battleCardReady(boss)}\n${battleWinsLine(sprites.battleWins)}';
+      subtitle =
+          '${battleCardReady(boss, earningSkillLabel: earning == null ? null : battleSkillLabel(earning))}\n${battleWinsLine(sprites.battleWins)}';
     } else {
       subtitle =
           '${battleCardProgress(sprites.battleCorrectNeeded, boss)}\n${battleWinsLine(sprites.battleWins)}';
     }
-    return Card(
-      color: const Color(0xFF141824),
+    final canFight = snapshot != null || available;
+    return GameCard(
+      accent: canFight ? GamePalette.gold : GamePalette.border,
+      glowStrength: canFight ? 0.45 : 0.12,
+      padding: EdgeInsets.zero,
       child: ListTile(
-        leading: Transform.scale(
-          scaleX: -1,
-          child: SpriteView(sprite: boss.sprite, size: 52),
-        ),
+        leading: AnimatedSpriteView(sprite: boss.sprite, size: 58, flipX: true),
         title: const Text(
           battleCardTitle,
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: TextStyle(fontWeight: FontWeight.w900),
         ),
-        subtitle: Text(
-          subtitle,
-          style: const TextStyle(color: Colors.white70),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(subtitle),
+            if (snapshot == null && available && earning != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                battleQuestionsLine(earning),
+                style: const TextStyle(
+                  color: GamePalette.gold,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+            if (snapshot == null && !available && sprites.unlockedCount > 0) ...[
+              const SizedBox(height: 8),
+              MeterBar(
+                value: sprites.battleThreshold == 0
+                    ? 0
+                    : sprites.battleCorrectSince / sprites.battleThreshold,
+                color: GamePalette.gold,
+                height: 10,
+              ),
+            ],
+          ],
         ),
-        trailing: available
+        trailing: canFight
             ? FilledButton(
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(
@@ -123,10 +153,11 @@ class _BattleCard extends StatelessWidget {
                       progress: progress,
                       sprites: sprites,
                       tts: tts,
+                      resumeSnapshot: snapshot,
                     ),
                   ),
                 ),
-                child: const Text(battleCardButton),
+                child: Text(snapshot == null ? battleCardButton : battleContinueTitle),
               )
             : null,
       ),
@@ -145,8 +176,11 @@ class _SpriteCell extends StatelessWidget {
     final owned = sprites.isUnlocked(sprite.id);
     final accomplishment = accomplishmentForSprite(sprite.id);
     final color = rarityColor(sprite.rarity);
-    return Card(
-      clipBehavior: Clip.antiAlias,
+    final isCompanion = sprites.companionId == sprite.id;
+    return GameCard(
+      accent: owned ? color : GamePalette.border,
+      glowStrength: owned ? rarityGlowStrength(sprite.rarity) : 0.08,
+      padding: EdgeInsets.zero,
       child: InkWell(
         onTap: () {
           if (owned) {
@@ -188,17 +222,29 @@ class _SpriteCell extends StatelessWidget {
             );
           }
         },
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border.all(color: color.withValues(alpha: owned ? 0.7 : 0.3)),
-            borderRadius: BorderRadius.circular(12),
-          ),
+        child: Padding(
           padding: const EdgeInsets.all(8),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              SpriteView(sprite: sprite, size: 78, silhouette: !owned),
+              if (owned)
+                RepaintBoundary(
+                  child: AnimatedSpriteView(sprite: sprite, size: 84),
+                )
+              else
+                SpriteView(sprite: sprite, size: 84, silhouette: true),
               const SizedBox(height: 6),
+              if (isCompanion) ...[
+                const Text(
+                  'Compagnon',
+                  style: TextStyle(
+                    color: GamePalette.gold,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 4),
+              ],
               if (owned) ...[
                 Flexible(
                   child: Text(
@@ -291,21 +337,42 @@ class _SpriteDetailScreenState extends State<SpriteDetailScreen> {
               label: Text(english ? 'Traduire en français' : 'Translate to English'),
             ),
           ),
+          const SizedBox(height: 12),
+          Center(
+            child: FilledButton.icon(
+              onPressed: widget.sprites.companionId == sprite.id
+                  ? null
+                  : () async {
+                      await widget.sprites.setCompanion(sprite.id);
+                      if (mounted) setState(() {});
+                    },
+              icon: const Icon(Icons.favorite),
+              label: Text(
+                widget.sprites.companionId == sprite.id
+                    ? (english ? 'Current companion' : 'Compagnon actuel')
+                    : (english
+                        ? 'Choose as companion'
+                        : 'Choisir comme compagnon'),
+              ),
+            ),
+          ),
           const SizedBox(height: 24),
           _StatsCard(sprite: sprite, english: english),
           const SizedBox(height: 16),
+          _SkillCard(sprite: sprite, english: english),
+          const SizedBox(height: 16),
           _MoveCard(sprite: sprite, english: english),
           const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    english ? 'How you earned it' : 'Comment tu l\u2019as gagné',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+          GameCard(
+            accent: rarityAccent(sprite.rarity),
+            glowStrength: rarityGlowStrength(sprite.rarity) * 0.45,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  english ? 'How you earned it' : 'Comment tu l\u2019as gagné',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
                   const SizedBox(height: 8),
                   Text(english ? accomplishment.earnedEn : accomplishment.earnedFr),
                   const SizedBox(height: 4),
@@ -322,8 +389,7 @@ class _SpriteDetailScreenState extends State<SpriteDetailScreen> {
                           : 'Gagné le ${formatDateFr(widget.earnedDateKey!)}.',
                     ),
                   ],
-                ],
-              ),
+              ],
             ),
           ),
         ],
@@ -341,41 +407,81 @@ class _StatsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              english ? 'Statistics' : 'Statistiques',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 12),
-            _StatBar(
-              label: english ? 'Strength' : 'Force',
-              value: sprite.force,
-              color: const Color(0xFFFF8A3D),
-            ),
-            const SizedBox(height: 10),
-            _StatBar(
-              label: english ? 'Defense' : 'Défense',
-              value: sprite.defense,
-              color: const Color(0xFF18B8C9),
-            ),
-            const SizedBox(height: 10),
-            _StatBar(
-              label: english ? 'HP' : 'PV',
-              value: sprite.pv,
-              color: const Color(0xFF4CAF50),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              english ? 'Power: ${sprite.puissance}' : 'Puissance : ${sprite.puissance}',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-          ],
-        ),
+    final accent = rarityAccent(sprite.rarity);
+    return GameCard(
+      accent: accent,
+      glowStrength: rarityGlowStrength(sprite.rarity) * 0.5,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            english ? 'Statistics' : 'Statistiques',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 12),
+          _StatBar(
+            label: english ? 'Strength' : 'Force',
+            value: sprite.force,
+            color: accent,
+          ),
+          const SizedBox(height: 10),
+          _StatBar(
+            label: english ? 'Defense' : 'Défense',
+            value: sprite.defense,
+            color: accent,
+          ),
+          const SizedBox(height: 10),
+          _StatBar(
+            label: english ? 'HP' : 'PV',
+            value: sprite.pv,
+            color: accent,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            english ? 'Power: ${sprite.puissance}' : 'Puissance : ${sprite.puissance}',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SkillCard extends StatelessWidget {
+  final SpriteDef sprite;
+  final bool english;
+
+  const _SkillCard({required this.sprite, required this.english});
+
+  @override
+  Widget build(BuildContext context) {
+    final cost = SpriteService.skillCost(sprite.skillKind);
+    final accent = rarityAccent(sprite.rarity);
+    return GameCard(
+      accent: accent,
+      glowStrength: rarityGlowStrength(sprite.rarity) * 0.5,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            english ? 'Skill' : 'Compétence',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            english ? sprite.skillNameEn : sprite.skillNameFr,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(color: accent),
+          ),
+          const SizedBox(height: 6),
+          Text(english ? sprite.skillDescriptionEn : sprite.skillDescriptionFr),
+          const SizedBox(height: 8),
+          Text(
+            english
+                ? 'Cost: $cost ${cost > 1 ? 'points' : 'point'}'
+                : 'Coût : $cost ${cost > 1 ? 'points' : 'point'}',
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+        ],
       ),
     );
   }
@@ -396,20 +502,7 @@ class _StatBar extends StatelessWidget {
           width: 82,
           child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
         ),
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: Stack(
-              children: [
-                Container(height: 14, color: color.withValues(alpha: 0.18)),
-                FractionallySizedBox(
-                  widthFactor: value / 100,
-                  child: Container(height: 14, color: color),
-                ),
-              ],
-            ),
-          ),
-        ),
+        Expanded(child: MeterBar(value: value / 100, color: color)),
         SizedBox(
           width: 40,
           child: Text(
@@ -432,27 +525,25 @@ class _MoveCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              english ? 'Special Attack' : 'Attaque spéciale',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              english ? sprite.moveNameEn : sprite.moveName,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: Color.lerp(Color(sprite.glow), Colors.black, 0.35),
-                  ),
-            ),
-            const SizedBox(height: 6),
-            Text(english ? sprite.moveDescriptionEn : sprite.moveDescription),
-          ],
-        ),
+    final accent = rarityAccent(sprite.rarity);
+    return GameCard(
+      accent: accent,
+      glowStrength: rarityGlowStrength(sprite.rarity) * 0.5,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            english ? 'Special Attack' : 'Attaque spéciale',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            english ? sprite.moveNameEn : sprite.moveName,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(color: accent),
+          ),
+          const SizedBox(height: 6),
+          Text(english ? sprite.moveDescriptionEn : sprite.moveDescription),
+        ],
       ),
     );
   }
