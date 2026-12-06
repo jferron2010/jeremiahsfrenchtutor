@@ -8,8 +8,10 @@ import '../content/writing.dart';
 import '../feedback.dart';
 import '../models.dart';
 import '../services.dart';
+import '../sprites/sprite_data.dart';
 import '../sprites/sprite_service.dart';
 import '../sprites/sprite_widgets.dart';
+import 'battle.dart';
 
 List<T> _forProfile<T>(
   List<T> items,
@@ -27,12 +29,14 @@ class WritingScreen extends StatefulWidget {
   final Profile profile;
   final ProgressService progress;
   final SpriteService sprites;
+  final TtsService tts;
 
   const WritingScreen({
     super.key,
     required this.profile,
     required this.progress,
     required this.sprites,
+    required this.tts,
   });
 
   @override
@@ -45,6 +49,7 @@ class _WritingScreenState extends State<WritingScreen> {
   final _controller = TextEditingController();
   List<FeedbackItem>? _feedback;
   final Set<String> _checkedTargets = {};
+  bool _battleOffered = false;
 
   @override
   void initState() {
@@ -74,14 +79,32 @@ class _WritingScreenState extends State<WritingScreen> {
     if (!mounted) return;
     final qualified =
         splitSentences(_controller.text).length >= prompt.minSentences;
-    celebrateUnlocks(
-      context,
-      widget.sprites.recordParagraph(
-        promptId: prompt.id,
-        qualified: qualified,
-        text: _controller.text,
-      ),
+    final unlocks = widget.sprites.recordParagraph(
+      promptId: prompt.id,
+      qualified: qualified,
+      text: _controller.text,
     );
+    celebrateUnlocks(context, unlocks);
+    _maybeOfferBattle(unlocks);
+  }
+
+  /// Après la vérification, offre un combat de boss prêt, une
+  /// fois par session. Quand un sprite vient d'être gagné, sa
+  /// célébration passe d'abord et le combat attendra dans la
+  /// collection.
+  void _maybeOfferBattle(List<SpriteDef> unlocks) {
+    if (_battleOffered || unlocks.isNotEmpty) return;
+    if (!widget.sprites.battleAvailable) return;
+    _battleOffered = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      offerBattleIfReady(
+        context,
+        progress: widget.progress,
+        sprites: widget.sprites,
+        tts: widget.tts,
+      );
+    });
   }
 
   void _pickPrompt(int index) {
@@ -229,12 +252,14 @@ class ReadingListScreen extends StatelessWidget {
   final Profile profile;
   final ProgressService progress;
   final SpriteService sprites;
+  final TtsService tts;
 
   const ReadingListScreen({
     super.key,
     required this.profile,
     required this.progress,
     required this.sprites,
+    required this.tts,
   });
 
   @override
@@ -272,6 +297,7 @@ class ReadingListScreen extends StatelessWidget {
                           passage: passage,
                           progress: progress,
                           sprites: sprites,
+                          tts: tts,
                         ),
                       ),
                     );
@@ -289,12 +315,14 @@ class ReadingDetailScreen extends StatefulWidget {
   final ReadingPassage passage;
   final ProgressService progress;
   final SpriteService sprites;
+  final TtsService tts;
 
   const ReadingDetailScreen({
     super.key,
     required this.passage,
     required this.progress,
     required this.sprites,
+    required this.tts,
   });
 
   @override
@@ -307,6 +335,7 @@ class _ReadingDetailScreenState extends State<ReadingDetailScreen> {
   bool _checked = false;
   int _points = 0;
   int _maxPoints = 0;
+  bool _battleOffered = false;
 
   @override
   void dispose() {
@@ -345,13 +374,30 @@ class _ReadingDetailScreenState extends State<ReadingDetailScreen> {
     });
     await widget.progress.recordPoints('lecture', points, max);
     if (!mounted) return;
-    celebrateUnlocks(
-      context,
-      widget.sprites.recordReading(
-        passageId: widget.passage.id,
-        questionResults: results,
-      ),
+    final unlocks = widget.sprites.recordReading(
+      passageId: widget.passage.id,
+      questionResults: results,
     );
+    celebrateUnlocks(context, unlocks);
+    _maybeOfferBattle(unlocks);
+  }
+
+  /// Après la vérification, offre un combat de boss prêt, une
+  /// fois par session. Quand un sprite vient d'être gagné, sa
+  /// célébration passe d'abord.
+  void _maybeOfferBattle(List<SpriteDef> unlocks) {
+    if (_battleOffered || unlocks.isNotEmpty) return;
+    if (!widget.sprites.battleAvailable) return;
+    _battleOffered = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      offerBattleIfReady(
+        context,
+        progress: widget.progress,
+        sprites: widget.sprites,
+        tts: widget.tts,
+      );
+    });
   }
 
   @override
@@ -515,12 +561,14 @@ class VocabScreen extends StatefulWidget {
   final Profile profile;
   final ProgressService progress;
   final SpriteService sprites;
+  final TtsService tts;
 
   const VocabScreen({
     super.key,
     required this.profile,
     required this.progress,
     required this.sprites,
+    required this.tts,
   });
 
   @override
@@ -532,6 +580,24 @@ class _VocabScreenState extends State<VocabScreen> {
   bool _reviewMode = false;
   int _reviewIndex = 0;
   bool _showDefinition = false;
+  bool _battleOffered = false;
+
+  /// Après un mot marqué connu en révision, offre un combat de
+  /// boss prêt, une fois par session.
+  void _maybeOfferBattle(List<SpriteDef> unlocks) {
+    if (_battleOffered || unlocks.isNotEmpty) return;
+    if (!widget.sprites.battleAvailable) return;
+    _battleOffered = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      offerBattleIfReady(
+        context,
+        progress: widget.progress,
+        sprites: widget.sprites,
+        tts: widget.tts,
+      );
+    });
+  }
 
   List<VocabWord> _wordsForProfile() {
     return vocabWords
@@ -762,6 +828,7 @@ class _VocabScreenState extends State<VocabScreen> {
                     _showDefinition = false;
                   });
                   celebrateUnlocks(context, unlocks);
+                  _maybeOfferBattle(unlocks);
                 },
                 child: const Text('Je le connais'),
               ),

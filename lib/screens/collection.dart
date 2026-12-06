@@ -4,14 +4,23 @@
 
 import 'package:flutter/material.dart';
 
+import '../services.dart';
 import '../sprites/sprite_data.dart';
 import '../sprites/sprite_service.dart';
 import '../sprites/sprite_widgets.dart';
+import 'battle.dart';
 
 class CollectionScreen extends StatelessWidget {
   final SpriteService sprites;
+  final ProgressService progress;
+  final TtsService tts;
 
-  const CollectionScreen({super.key, required this.sprites});
+  const CollectionScreen({
+    super.key,
+    required this.sprites,
+    required this.progress,
+    required this.tts,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +46,14 @@ class CollectionScreen extends StatelessWidget {
                   'Pratique ton français pour gagner les sprites cachés.',
                 ),
               ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: _BattleCard(
+                  sprites: sprites,
+                  progress: progress,
+                  tts: tts,
+                ),
+              ),
               Expanded(
                 child: GridView.builder(
                   padding: const EdgeInsets.all(16),
@@ -54,6 +71,64 @@ class CollectionScreen extends StatelessWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _BattleCard extends StatelessWidget {
+  final SpriteService sprites;
+  final ProgressService progress;
+  final TtsService tts;
+
+  const _BattleCard({
+    required this.sprites,
+    required this.progress,
+    required this.tts,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final boss = sprites.nextBoss;
+    final available = sprites.battleAvailable;
+    final String subtitle;
+    if (sprites.unlockedCount == 0) {
+      subtitle = battleCardNoSprites;
+    } else if (available) {
+      subtitle = '${battleCardReady(boss)}\n${battleWinsLine(sprites.battleWins)}';
+    } else {
+      subtitle =
+          '${battleCardProgress(sprites.battleCorrectNeeded, boss)}\n${battleWinsLine(sprites.battleWins)}';
+    }
+    return Card(
+      color: const Color(0xFF141824),
+      child: ListTile(
+        leading: Transform.scale(
+          scaleX: -1,
+          child: SpriteView(sprite: boss.sprite, size: 52),
+        ),
+        title: const Text(
+          battleCardTitle,
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: const TextStyle(color: Colors.white70),
+        ),
+        trailing: available
+            ? FilledButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => BattleScreen(
+                      progress: progress,
+                      sprites: sprites,
+                      tts: tts,
+                    ),
+                  ),
+                ),
+                child: const Text(battleCardButton),
+              )
+            : null,
       ),
     );
   }

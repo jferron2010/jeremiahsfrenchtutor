@@ -13,6 +13,7 @@ import '../models.dart';
 import '../services.dart';
 import '../sprites/sprite_service.dart';
 import '../sprites/sprite_widgets.dart';
+import 'battle.dart';
 
 List<T> _forProfile<T>(
   List<T> items,
@@ -30,12 +31,14 @@ class SentenceScreen extends StatefulWidget {
   final Profile profile;
   final ProgressService progress;
   final SpriteService sprites;
+  final TtsService tts;
 
   const SentenceScreen({
     super.key,
     required this.profile,
     required this.progress,
     required this.sprites,
+    required this.tts,
   });
 
   @override
@@ -50,6 +53,7 @@ class _SentenceScreenState extends State<SentenceScreen> {
   bool _checked = false;
   bool _wasCorrect = false;
   int _score = 0;
+  bool _battleOffered = false;
 
   @override
   void initState() {
@@ -92,7 +96,9 @@ class _SentenceScreenState extends State<SentenceScreen> {
     celebrateUnlocks(context, widget.sprites.recordAnswer(correct));
   }
 
-  void _next() {
+  Future<void> _next() async {
+    await _maybeOfferBattle();
+    if (!mounted) return;
     if (_index + 1 < _items.length) {
       setState(() {
         _index++;
@@ -106,6 +112,20 @@ class _SentenceScreenState extends State<SentenceScreen> {
       setState(() => _index = _items.length);
       celebrateUnlocks(context, unlocks);
     }
+  }
+
+  /// À une frontière de question, offre un combat de boss prêt,
+  /// une fois par session de pratique. Refuser laisse le combat
+  /// en attente dans la collection.
+  Future<void> _maybeOfferBattle() async {
+    if (_battleOffered) return;
+    final offered = await offerBattleIfReady(
+      context,
+      progress: widget.progress,
+      sprites: widget.sprites,
+      tts: widget.tts,
+    );
+    if (offered) _battleOffered = true;
   }
 
   @override
@@ -228,12 +248,14 @@ class VerbScreen extends StatefulWidget {
   final Profile profile;
   final ProgressService progress;
   final SpriteService sprites;
+  final TtsService tts;
 
   const VerbScreen({
     super.key,
     required this.profile,
     required this.progress,
     required this.sprites,
+    required this.tts,
   });
 
   @override
@@ -246,6 +268,7 @@ class _VerbScreenState extends State<VerbScreen> {
   String? _selected;
   bool _checked = false;
   int _score = 0;
+  bool _battleOffered = false;
 
   @override
   void initState() {
@@ -272,7 +295,9 @@ class _VerbScreenState extends State<VerbScreen> {
     celebrateUnlocks(context, widget.sprites.recordAnswer(correct));
   }
 
-  void _next() {
+  Future<void> _next() async {
+    await _maybeOfferBattle();
+    if (!mounted) return;
     if (_index + 1 < _items.length) {
       setState(() {
         _index++;
@@ -287,6 +312,19 @@ class _VerbScreenState extends State<VerbScreen> {
       setState(() => _index = _items.length);
       celebrateUnlocks(context, unlocks);
     }
+  }
+
+  /// À une frontière de question, offre un combat de boss prêt,
+  /// une fois par session de pratique.
+  Future<void> _maybeOfferBattle() async {
+    if (_battleOffered) return;
+    final offered = await offerBattleIfReady(
+      context,
+      progress: widget.progress,
+      sprites: widget.sprites,
+      tts: widget.tts,
+    );
+    if (offered) _battleOffered = true;
   }
 
   @override
@@ -409,6 +447,7 @@ class _DictationScreenState extends State<DictationScreen> {
   int _maxScore = 0;
   bool _played = false;
   bool _allPerfect = true;
+  bool _battleOffered = false;
 
   @override
   void initState() {
@@ -459,7 +498,9 @@ class _DictationScreenState extends State<DictationScreen> {
     );
   }
 
-  void _next() {
+  Future<void> _next() async {
+    await _maybeOfferBattle();
+    if (!mounted) return;
     if (_index + 1 < _items.length) {
       setState(() {
         _index++;
@@ -475,6 +516,19 @@ class _DictationScreenState extends State<DictationScreen> {
       setState(() => _index = _items.length);
       celebrateUnlocks(context, unlocks);
     }
+  }
+
+  /// À une frontière de question, offre un combat de boss prêt,
+  /// une fois par session de pratique.
+  Future<void> _maybeOfferBattle() async {
+    if (_battleOffered) return;
+    final offered = await offerBattleIfReady(
+      context,
+      progress: widget.progress,
+      sprites: widget.sprites,
+      tts: widget.tts,
+    );
+    if (offered) _battleOffered = true;
   }
 
   @override

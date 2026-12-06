@@ -8,6 +8,7 @@ import '../services.dart';
 import '../sprites/sprite_data.dart';
 import '../sprites/sprite_service.dart';
 import '../sprites/sprite_widgets.dart';
+import 'battle.dart';
 import 'collection.dart';
 import 'practice.dart';
 import 'writing_reading.dart';
@@ -43,7 +44,11 @@ class _HomeScreenState extends State<HomeScreen> {
         pending,
         onSeeCollection: () => navigator.push(
           MaterialPageRoute(
-            builder: (_) => CollectionScreen(sprites: widget.sprites),
+            builder: (_) => CollectionScreen(
+              sprites: widget.sprites,
+              progress: widget.progress,
+              tts: widget.tts,
+            ),
           ),
         ),
       );
@@ -96,7 +101,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 sprites: sprites,
                 onTap: () => _open(
                   context,
-                  CollectionScreen(sprites: sprites),
+                  CollectionScreen(
+                    sprites: sprites,
+                    progress: progress,
+                    tts: tts,
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
@@ -110,6 +119,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     profile: profileNow,
                     progress: progress,
                     sprites: sprites,
+                    tts: tts,
                   ),
                 ),
               ),
@@ -123,6 +133,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     profile: profileNow,
                     progress: progress,
                     sprites: sprites,
+                    tts: tts,
                   ),
                 ),
               ),
@@ -150,6 +161,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     profile: profileNow,
                     progress: progress,
                     sprites: sprites,
+                    tts: tts,
                   ),
                 ),
               ),
@@ -163,6 +175,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     profile: profileNow,
                     progress: progress,
                     sprites: sprites,
+                    tts: tts,
                   ),
                 ),
               ),
@@ -176,6 +189,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     profile: profileNow,
                     progress: progress,
                     sprites: sprites,
+                    tts: tts,
                   ),
                 ),
               ),
@@ -293,9 +307,11 @@ class _SpritesTile extends StatelessWidget {
           'Mes sprites : ${sprites.unlockedCount} sur ${spriteCatalog.length}',
         ),
         subtitle: Text(
-          recent == null
-              ? 'Gagne des sprites en pratiquant ton français !'
-              : 'Dernier sprite : ${recent.name}',
+          sprites.battleAvailable
+              ? battleHomeReady
+              : recent == null
+                  ? 'Gagne des sprites en pratiquant ton français !'
+                  : 'Dernier sprite : ${recent.name}',
         ),
         trailing: const Icon(Icons.chevron_right),
         onTap: onTap,

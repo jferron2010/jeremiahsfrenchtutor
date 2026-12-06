@@ -6,6 +6,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../battle/battle_engine.dart';
 import '../content/dictation.dart';
 import '../content/reading.dart';
 import '../content/sentences.dart';
@@ -284,11 +285,18 @@ class SpriteService extends ChangeNotifier {
     return fresh;
   }
 
-  void _applyAnswer(SpriteStats s, bool correct) {
+  void _applyAnswer(
+    SpriteStats s,
+    bool correct, {
+    bool countTowardBattle = true,
+  }) {
     if (correct) {
       s.correctAnswers++;
       s.currentRun++;
       if (s.currentRun > s.bestRun) s.bestRun = s.currentRun;
+      if (countTowardBattle) {
+        prefs.setInt('sprite_battleSince', battleCorrectSince + 1);
+      }
     } else {
       s.currentRun = 0;
     }
@@ -344,6 +352,7 @@ class SpriteService extends ChangeNotifier {
         s.paragraphsWritten++;
         s.paragraphPromptIds.add(promptId);
         s.correctAnswers++;
+        prefs.setInt('sprite_battleSince', battleCorrectSince + 1);
       }
     }
     return _finish(s);
@@ -370,6 +379,102 @@ class SpriteService extends ChangeNotifier {
     final s = stats;
     s.everKnownWords.add(wordId);
     return _finish(s);
+  }
+
+  // ---- Boss battles ----
+  //
+  // Every getter defaults, so saves from before battles existed
+  // load unchanged: the first battle simply needs 10 fresh
+  // correct answers. Battle answers count as real practice but
+  // never feed the next battle trigger.
+
+  /// Correct answers since the last battle ended.
+  int get battleCorrectSince => prefs.getInt('sprite_battleSince') ?? 0;
+
+  /// Correct answers needed before the next battle: 10 normally,
+  /// 5 for a retry after a defeat.
+  int get battleThreshold => prefs.getInt('sprite_battleThreshold') ?? 10;
+
+  /// Bosses beaten so far. The next boss tier is wins plus one.
+  int get battleWins => prefs.getInt('sprite_battleWins') ?? 0;
+
+  /// The sprite last chosen for a battle, if any.
+  String? get battleChosenSpriteId => prefs.getString('sprite_battleChosen');
+
+  /// A battle can start once enough correct answers are banked
+  /// and at least one sprite is earned to fight with.
+  bool get battleAvailable =>
+      unlockedCount > 0 && battleCorrectSince >= battleThreshold;
+
+  /// Correct answers still needed before the next battle.
+  int get battleCorrectNeeded {
+    final needed = battleThreshold - battleCorrectSince;
+    return needed > 0 ? needed : 0;
+  }
+
+  /// The boss waiting next.
+  BossDef get nextBoss => bossForWins(battleWins);
+
+  /// The sprite a battle defaults to: the last chosen one when
+  /// still earned, otherwise the strongest earned sprite.
+  SpriteDef? get defaultBattleSprite {
+    final owned = unlocked;
+    if (owned.isEmpty) return null;
+    final chosenId = battleChosenSpriteId;
+    if (chosenId != null && owned.containsKey(chosenId)) {
+      return spriteById(chosenId);
+    }
+    SpriteDef? best;
+    for (final id in owned.keys) {
+      final sprite = spriteById(id);
+      if (best == null || sprite.puissance > best.puissance) best = sprite;
+    }
+    return best;
+  }
+
+  Future<void> setBattleChosenSprite(String spriteId) async {
+    await prefs.setString('sprite_battleChosen', spriteId);
+    notifyListeners();
+  }
+
+  /// One answered battle question. Counts toward runs and the
+  /// total correct milestones like normal practice, but not
+  /// toward the next battle trigger.
+  List<SpriteDef> recordBattleAnswer(bool correct) {
+    final s = stats;
+    _applyAnswer(s, correct, countTowardBattle: false);
+    return _finish(s);
+  }
+
+  /// One checked battle dictation sentence. Clean means no wrong
+  /// word, accents may be off.
+  List<SpriteDef> recordBattleDictation({required bool clean}) {
+    final s = stats;
+    if (clean) s.dictationCleanSentences++;
+    _applyAnswer(s, clean, countTowardBattle: false);
+    return _finish(s);
+  }
+
+  /// Record a boss victory: one more win, 5 progress credit
+  /// toward the total correct milestones through the existing
+  /// unlock logic, and the battle counter resets to the normal
+  /// 10. Returns sprites the credit earned.
+  List<SpriteDef> recordBattleWin() {
+    final s = stats;
+    s.correctAnswers += 5;
+    prefs.setInt('sprite_battleWins', battleWins + 1);
+    prefs.setInt('sprite_battleSince', 0);
+    prefs.setInt('sprite_battleThreshold', 10);
+    return _finish(s);
+  }
+
+  /// Record a boss defeat. Nothing is taken away: sprites,
+  /// streaks, and progress all stay. A retry unlocks after 5
+  /// more correct answers.
+  void recordBattleLoss() {
+    prefs.setInt('sprite_battleSince', 0);
+    prefs.setInt('sprite_battleThreshold', 5);
+    notifyListeners();
   }
 
   /// FNV-1a hash, stable across runs, for paragraph change checks.
