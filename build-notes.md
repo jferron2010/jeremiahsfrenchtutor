@@ -1,5 +1,59 @@
 # French Tutor build notes
 
+## v1.2.0 (2026-12-05) — boss battles
+
+Version 1.2.0, versionCode 5. Commit 8eb9726 on main.
+
+### What shipped
+
+- Boss battles: after every 10 correct answers a boss battle
+  opens, offered at the next question boundary in every practice
+  screen and from a battle card on the collection screen. The
+  boy picks an earned sprite (default strongest, choice
+  remembered) and fights one of 10 original boss sprites, then
+  the final boss repeats with gentle scaling (HP plus 7 percent
+  and attack plus 4 per win).
+- Combat: one battle question per round, rotating across all six
+  skills (phrases, verbes, dictée, lecture, vocabulaire,
+  écriture) with the same answer mechanics and feedback as
+  normal practice. Correct answers attack for damage from Force,
+  with the signature move adding bonus damage on every third
+  correct answer in a row. Wrong answers let the boss attack,
+  reduced by Défense. Battle HP comes from the PV stat times 3.
+- Balance, derived from the real stat ranges and verified by
+  simulation tests at 70 percent accuracy: Boss 1 (60 HP, attack
+  12) falls to any Commun sprite; Boss 5 (230 HP, attack 38)
+  outlasts every Commun but falls to a mid Rare; Boss 7 (360 HP,
+  attack 54) needs an Épique; Boss 10 (600 HP, attack 74) needs
+  a tank Épique (Chevalier d'obsidienne) or a Légendaire.
+- Rewards: wins tracked and shown on the collection screen; each
+  win grants 5 progress credit toward the total correct
+  milestones through the existing unlock logic. Defeat takes
+  nothing away; a retry opens after 5 more correct answers.
+  Battle answers record as real practice but never feed the next
+  battle trigger. Writing rounds ask for one sentence meeting a
+  checkable prompt target plus capital and end mark, checked
+  with the existing target checks. Vocabulary rounds ask for the
+  right definition from four choices and mark the word known on
+  a correct pick.
+- Storage: new sprite_battle keys with defaulted getters, so
+  v1.1.0 saves load unchanged and the first battle needs 10
+  fresh correct answers. French UI throughout; sprite picker
+  stats follow the existing stats page translate toggle.
+- Tests: 146 passing (100 existing plus 46 new: combat math,
+  signature triggering, boss scaling thresholds, trigger
+  counting, win and lose outcomes, save migration, boss art, no
+  dash rule, writing round checks, and widget tests for every
+  skill round, victory, defeat, and the collection entry point).
+  Analyze clean.
+
+### Still unverified on a real phone
+
+- Battle feel: lunge and flash timing, damage number readability
+  on a small screen, dictation rounds with real French voice
+  data, and whether 10 correct answers between battles feels
+  right to Jeremiah.
+
 ## v1.1.0 (2026-12-02) — collectible sprite gamification
 
 Version 1.1.0, versionCode 4. Commits 1f3a5b6 (sprites) and 6bcd7b3
